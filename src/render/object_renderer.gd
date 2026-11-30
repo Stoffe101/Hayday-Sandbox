@@ -262,7 +262,10 @@ func _redraw_uid(u: int) -> void:
 func _draw_vis(v: Vis, o: PlacedObject, it: ItemDef) -> void:
 	RenderingServer.canvas_item_clear(v.ci)
 	v.rect = o.rect()
-	v.flipped = o.flipped
+	# A connecting piece that can't be rotated is never drawn mirrored: its shape comes
+	# from its neighbours, and a mirrored piece would point its joins the wrong way
+	# (layouts saved while ditch / creek / canal pieces were still rotatable).
+	v.flipped = o.flipped and (it == null or it.flippable or it.connect_group.is_empty())
 	v.center = Iso.footprint_center(o.origin, o.size)
 	var art_key := it.art_key if it else o.item_id
 	v.sprite = null

@@ -2153,6 +2153,13 @@ func _fixpass_check() -> void:
 		s.stack.undo()
 		check(Connections.mask_for(s.layout, App.db, b) == (Connections.SE | Connections.NW), "%s: undo restores the join" % iid)
 		check(it.flippable == false, "%s: a connecting piece is not rotatable (like paths)" % iid)
+		# A piece saved as rotated while it still could be (older layouts) is drawn unmirrored.
+		b.flipped = true
+		s.layout.objects_changed.emit([b.uid])
+		check(not (main.renderer._vis[b.uid] as ObjectRenderer.Vis).flipped and _sprite_of(b.uid) == App.assets.get_sprite(it.art_key, "", Connections.mask_for(s.layout, App.db, b)),
+			"%s: a piece saved as rotated is drawn unmirrored with its joined shape" % iid)
+		b.flipped = false
+		s.layout.objects_changed.emit([b.uid])
 	# Different connecting kinds never join each other.
 	var d1 := _put("ditch", at + Vector2i(6, 0))
 	var c1 := _put("creek", at + Vector2i(7, 0))

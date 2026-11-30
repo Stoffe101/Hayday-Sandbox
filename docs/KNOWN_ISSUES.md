@@ -117,6 +117,9 @@ collected under [Pending a real screenshot](#pending-a-real-screenshot-and-how-t
 * **Every multi-object move is all or nothing** (area drag, object drag, group, arrow nudge): a selection with a
   locked or fixed object refuses to move and says so. To move the rest, use the inspector's **Leave out N locked /
   fixed** first. (Until 2026-11-30 an object drag or nudge of such a selection moved the unlocked part.)
+* **Ditch, creek, canal, minigolf-track and leafy-path pieces can no longer be rotated** (like paths: their shape
+  comes from their neighbours). A layout saved while they could be keeps the rotate flag in the file, but they are
+  drawn unmirrored with their joined shape.
 * **Connection previews of very big drags are approximate.** Dragging more than 120 objects draws outlined ghosts;
   connecting pieces among them keep the shape they had when the drag started (recomputing every shape per pointer
   event cost up to 7 ms at 2,000 pieces). The drop always computes the exact shapes; smaller drags preview them

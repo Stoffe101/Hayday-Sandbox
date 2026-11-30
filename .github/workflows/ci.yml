@@ -22,12 +22,19 @@ jobs:
           python-version: "3.12"
       - name: Validate manifests, maps, asset pack, samples; enforce art guard
         run: python3 tools/ci/validate_data.py
+      # Catalogue consistency (connections, rotation evidence, English names): public catalogue and placeholder
+      # pack, plus the pack / client checks on made-up data. The private-pack run is local only (docs/TESTING.md).
+      - name: Catalogue consistency
+        run: |
+          python3 tools/ci/check_catalog.py --pack assets/placeholders
+          python3 tools/ci/check_catalog.py --self-test
       # Private-art leak guard (docs/PRIVATE_ASSETS.md). CI never has the private storage, so the hash comparison
       # is skipped here; every other rule runs. The same checker runs locally as pre-commit / pre-push hook.
       - name: Leak guard self-tests
         run: |
           python3 tools/ci/check_private_leaks.py --self-test
           python3 tools/ci/check_export_contents.py --self-test
+          python3 tools/private_assets/texts_lang.py --self-test
       - name: Leak guard - whole tracked tree
         run: python3 tools/ci/check_private_leaks.py
       - name: Leak guard - every commit in this push / pull request

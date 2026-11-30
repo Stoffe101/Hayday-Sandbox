@@ -57,6 +57,36 @@
    "notes": "level 1 = no level gate recorded (non-shop item); obtained via: currency-shop offer, other; added: Winter update 2025"
   },
   {
+   "id": "item_fence",
+   "name": "Apple Fence",
+   "category": "fence",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    1,
+    1
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "not sold in shop (source lists 999-diamond placeholder)"
+   },
+   "flippable": true,
+   "connect": {
+    "group": "item_fence",
+    "style": "fence"
+   },
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%AF%D0%B1%D0%BB%D0%BE%D1%87%D0%BD%D0%B0%D1%8F_%D0%BE%D0%B3%D1%80%D0%B0%D0%B4%D0%B0"
+   ],
+   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); connectable piece (auto-joins neighbours); reward/special decoration; added: Summer update 2025",
+   "aliases": [
+    "Яблочная ограда"
+   ]
+  },
+  {
    "id": "bamboo_fence",
    "name": "Bamboo fence",
    "category": "fence",
@@ -367,6 +397,32 @@
     "https://hayday.fandom.com/ru/wiki/%D0%A1%D0%B2%D0%B5%D1%87%D0%BD%D0%B0%D1%8F_%D0%BE%D0%B3%D1%80%D0%B0%D0%B4%D0%B0"
    ],
    "notes": "game_id=Electric candles fence; level 1 = no level gate recorded (non-shop item); seasonal=Winter; connectable piece (auto-joins neighbours); obtained via: special-currency event; added: Autumn update 2024"
+  },
+  {
+   "id": "card_game_fence",
+   "name": "Card game fence",
+   "category": "fence",
+   "footprint": [
+    1,
+    1
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "not sold in shop (source lists 999-diamond placeholder)"
+   },
+   "flippable": true,
+   "connect": {
+    "group": "card_game_fence",
+    "style": "fence"
+   },
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9E%D0%B3%D1%80%D0%B0%D0%B4%D0%B0_%D1%81_%D0%BA%D0%B0%D1%80%D1%82%D0%B0%D0%BC%D0%B8"
+   ],
+   "notes": "level 1 = no level gate recorded (non-shop item); obtained via: themed box; added: Summer update 2026"
   },
   {
    "id": "carp_stream_fence",
@@ -861,6 +917,36 @@
     "https://hayday.fandom.com/ru/wiki/%D0%A4%D0%B5%D1%81%D1%82%D0%B8%D0%B2%D0%B0%D0%BB%D1%8C%D0%BD%D1%8B%D0%B5_%D0%B3%D0%B8%D1%80%D0%BB%D1%8F%D0%BD%D0%B4%D1%8B"
    ],
    "notes": "level 1 = no level gate recorded (non-shop item); obtained via: currency-shop offer; added: Spring update 2026"
+  },
+  {
+   "id": "item_fence_2",
+   "name": "Festive Fence",
+   "category": "fence",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    1,
+    1
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "not sold in shop (source lists 999-diamond placeholder)"
+   },
+   "flippable": true,
+   "connect": {
+    "group": "item_fence_2",
+    "style": "fence"
+   },
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9F%D1%80%D0%B0%D0%B7%D0%B4%D0%BD%D0%B8%D1%87%D0%BD%D0%B0%D1%8F_%D0%BE%D0%B3%D1%80%D0%B0%D0%B4%D0%B0"
+   ],
+   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); reward/special decoration; added: Autumn update 2025",
+   "aliases": [
+    "Праздничная ограда"
+   ]
   },
   {
    "id": "fieldstone_fence",
@@ -3171,58 +3257,6 @@
     "https://hayday.fandom.com/ru/wiki/%D0%94%D0%B5%D1%80%D0%B5%D0%B2%D1%8F%D0%BD%D0%BD%D0%B0%D1%8F_%D0%BE%D0%B3%D1%80%D0%B0%D0%B4%D0%B0_%D1%81_%D1%81%D0%B5%D1%80%D0%B4%D1%86%D0%B0%D0%BC%D0%B8"
    ],
    "notes": "game_id=Wooden heart fence; level 1 = no level gate recorded (non-shop item); connectable piece (auto-joins neighbours); obtained via: Farm Pass; added: Summer update 2024"
-  },
-  {
-   "id": "item_fence_2",
-   "name": "Праздничная ограда",
-   "category": "fence",
-   "footprint": [
-    1,
-    1
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "not sold in shop (source lists 999-diamond placeholder)"
-   },
-   "flippable": true,
-   "connect": {
-    "group": "item_fence_2",
-    "style": "fence"
-   },
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9F%D1%80%D0%B0%D0%B7%D0%B4%D0%BD%D0%B8%D1%87%D0%BD%D0%B0%D1%8F_%D0%BE%D0%B3%D1%80%D0%B0%D0%B4%D0%B0"
-   ],
-   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); reward/special decoration; added: Autumn update 2025"
-  },
-  {
-   "id": "item_fence",
-   "name": "Яблочная ограда",
-   "category": "fence",
-   "footprint": [
-    1,
-    1
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "not sold in shop (source lists 999-diamond placeholder)"
-   },
-   "flippable": true,
-   "connect": {
-    "group": "item_fence",
-    "style": "fence"
-   },
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%AF%D0%B1%D0%BB%D0%BE%D1%87%D0%BD%D0%B0%D1%8F_%D0%BE%D0%B3%D1%80%D0%B0%D0%B4%D0%B0"
-   ],
-   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); connectable piece (auto-joins neighbours); reward/special decoration; added: Summer update 2025"
   }
  ]
 }

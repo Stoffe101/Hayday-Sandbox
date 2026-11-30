@@ -14,18 +14,18 @@ original placeholder art — no item has official artwork.
 | Fields | 1 | 0 | 1 | 0 | 1 | 1 | 1 | 0 | 0 | 0 |
 | Fruit trees | 13 | 13 | 0 | 0 | 13 | 13 | 13 | 0 | 0 | 0 |
 | Bushes | 6 | 4 | 0 | 2 | 6 | 6 | 6 | 0 | 0 | 0 |
-| Fences & hedges | 124 | 124 | 0 | 0 | 124 | 20 | 11 | 113 | 0 | 0 |
-| Paths | 90 | 90 | 0 | 0 | 90 | 13 | 9 | 81 | 0 | 0 |
-| Water | 72 | 72 | 0 | 0 | 70 | 10 | 22 | 50 | 0 | 0 |
+| Fences & hedges | 125 | 125 | 0 | 0 | 125 | 20 | 11 | 114 | 0 | 0 |
+| Paths | 90 | 90 | 0 | 0 | 90 | 13 | 8 | 82 | 0 | 0 |
+| Water | 72 | 72 | 0 | 0 | 70 | 10 | 21 | 51 | 0 | 0 |
 | Flowers & gardens | 56 | 55 | 0 | 1 | 51 | 14 | 14 | 42 | 0 | 0 |
-| Trees & nature | 152 | 151 | 0 | 1 | 137 | 37 | 32 | 120 | 0 | 0 |
+| Trees & nature | 152 | 151 | 0 | 1 | 137 | 37 | 30 | 122 | 0 | 0 |
 | Furniture & lights | 116 | 113 | 0 | 3 | 109 | 19 | 37 | 79 | 0 | 0 |
 | Structures | 97 | 96 | 0 | 1 | 95 | 12 | 41 | 56 | 0 | 0 |
-| Seasonal & events | 246 | 246 | 0 | 0 | 246 | 51 | 49 | 197 | 0 | 0 |
-| Other decorations | 888 | 871 | 0 | 17 | 864 | 70 | 138 | 750 | 0 | 0 |
+| Seasonal & events | 246 | 246 | 0 | 0 | 246 | 51 | 48 | 198 | 0 | 0 |
+| Other decorations | 887 | 870 | 0 | 17 | 863 | 70 | 142 | 745 | 0 | 0 |
 | Obstacles & scenery | 5 | 0 | 0 | 5 | 0 | 0 | 1 | 4 | 0 | 0 |
 | Planning markers | 5 | 5 | 0 | 0 | 0 | 0 | 5 | 0 | 0 | 0 |
-| **Total** | 1967 | 1906 | 1 | 60 | 1900 | 347 | 475 | 1492 | 0 | 18 |
+| **Total** | 1967 | 1906 | 1 | 60 | 1900 | 347 | 474 | 1493 | 0 | 18 |
 
 Of 1967 records, 52 have footprints marked *confirmed* (cross-checked wiki infoboxes),
 1849 *community* (single fan-wiki source), 60 have no known footprint.

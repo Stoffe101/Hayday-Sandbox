@@ -145,13 +145,20 @@ static func read_texts(path: String) -> Dictionary:
 	if f == null:
 		return out
 	var header := f.get_csv_line()
-	var en := header.find("EN")
+	# The English column by its NAME (any position, any case), never by position:
+	# a reordered or extra-language table never yields another language.
+	var en := -1
+	for i in header.size():
+		if header[i].strip_edges().to_upper() == "EN":
+			en = i
 	if en < 0:
 		return out
 	while not f.eof_reached():
 		var line := f.get_csv_line()
-		if line.size() > en and line[0].begins_with("TID_") and not line[en].strip_edges().is_empty():
-			out[line[0]] = line[en].strip_edges()
+		if line.size() > en and line[0].begins_with("TID_"):
+			var v := line[en].replace("<TODO:>", "").strip_edges()
+			if not v.is_empty():
+				out[line[0]] = v
 	return out
 
 

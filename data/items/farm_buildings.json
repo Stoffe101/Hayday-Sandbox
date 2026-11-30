@@ -20,7 +20,7 @@
     "other": null
    },
    "max_count": 1,
-   "flippable": false,
+   "flippable": true,
    "data_status": "unverified",
    "sources": [
     "https://hayday.fandom.com/wiki/Barn"
@@ -332,7 +332,7 @@
     "other": null
    },
    "max_count": 1,
-   "flippable": false,
+   "flippable": true,
    "data_status": "unverified",
    "sources": [
     "https://hayday.fandom.com/wiki/Silo"

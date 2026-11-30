@@ -84,18 +84,16 @@ def subcategory(name: str) -> str:
     return "decoration"
 
 
-def main() -> int:
-    research = json.loads(RESEARCH.read_text(encoding="utf-8"))
-    ov = json.loads(OVERRIDES.read_text(encoding="utf-8")) if OVERRIDES.exists() else {}
-    by_name = {k.lower(): v for k, v in ov.get("items", {}).items()}
-    sections: dict[str, list] = {}
+def research_items(research: list, by_name: dict):
+    """(id, research record, override, category, clean name) for every research record, in
+    order; id None for records the overrides skip. The one place ids are assigned, so other
+    tools (tools/ci/check_catalog.py) can find the record and override behind a catalogue id."""
     seen: dict[str, str] = {}
-    stats = {"total": 0, "with_footprint": 0, "provisional": 0, "skipped": 0}
     for r in research:
         name = clean_name(r["name"])
         o = by_name.get(r["name"].lower()) or by_name.get(name.lower()) or {}
         if o.get("skip"):
-            stats["skipped"] += 1
+            yield None, r, o, None, name
             continue
         cat = o.get("category") or CATMAP.get(r["category"], "decoration")
         if cat == "decoration":
@@ -111,9 +109,24 @@ def main() -> int:
                 n += 1
             iid = f"{iid}_{n}"
         seen[iid] = name
+        yield iid, r, o, cat, name
+
+
+def main() -> int:
+    research = json.loads(RESEARCH.read_text(encoding="utf-8"))
+    ov = json.loads(OVERRIDES.read_text(encoding="utf-8")) if OVERRIDES.exists() else {}
+    by_name = {k.lower(): v for k, v in ov.get("items", {}).items()}
+    sections: dict[str, list] = {}
+    stats = {"total": 0, "with_footprint": 0, "provisional": 0, "skipped": 0}
+    for iid, r, o, cat, name in research_items(research, by_name):
+        if iid is None:
+            stats["skipped"] += 1
+            continue
         fp = r.get("footprint")
         conf = r.get("confidence", "unverified")
         item: dict = {"id": iid, "name": o.get("name", name), "category": cat}
+        if o.get("name_status"):
+            item["name_status"] = o["name_status"]
         if fp:
             item["footprint"] = [int(fp["w"]), int(fp["h"])]
             item["footprint_status"] = o.get("footprint_status", conf)
@@ -158,9 +171,18 @@ def main() -> int:
             conn = {"group": iid, "style": "fence"}
         if conn is None and cat == "path":
             conn = {"group": iid, "style": "path"}
+        # Any other research item that joins its neighbours (ditch, creek, canal …:
+        # 16-shape pieces like the paths) connects too; like paths it can't be rotated
+        # and lies flat on the ground. Without this they were plain 1x1 decorations.
+        flat_piece = False
+        if conn is None and "connectable piece" in (r.get("notes") or "") and cat != "fence":
+            conn = {"group": iid, "style": "path"}
+            flat_piece = True
+            if "flippable" not in o:
+                item["flippable"] = False
         if conn:
             item["connect"] = conn
-        if cat == "path" or o.get("layer") == "ground":
+        if cat == "path" or o.get("layer") == "ground" or (flat_piece and "layer" not in o):
             item["layer"] = "ground"
         if cat == "seasonal":
             item["season"] = o.get("season", "")

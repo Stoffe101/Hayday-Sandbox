@@ -576,6 +576,32 @@
    "notes": "game_id=Astronomer; level 1 = no level gate recorded (non-shop item); reward/special decoration; obtained via: currency-shop offer; added: Autumn update 2023"
   },
   {
+   "id": "item_decoration_2",
+   "name": "Autumn Bridge",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    3,
+    1
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "800 film (event currency)"
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9E%D1%81%D0%B5%D0%BD%D0%BD%D0%B8%D0%B9_%D0%BC%D0%BE%D1%81%D1%82"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: design contest; added: Summer update 2026",
+   "aliases": [
+    "Осенний мост"
+   ]
+  },
+  {
    "id": "autumn_gnomes",
    "name": "Autumn gnomes",
    "category": "decoration",
@@ -664,6 +690,32 @@
    "notes": "game_id=Autumn picnic; level 1 = no level gate recorded (non-shop item); added: Summer update 2024"
   },
   {
+   "id": "item_decoration_30",
+   "name": "Autumn Playground",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    3,
+    2
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 800,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9E%D1%81%D0%B5%D0%BD%D0%BD%D1%8F%D1%8F_%D0%B8%D0%B3%D1%80%D0%BE%D0%B2%D0%B0%D1%8F_%D0%BF%D0%BB%D0%BE%D1%89%D0%B0%D0%B4%D0%BA%D0%B0"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer; added: Summer update 2026",
+   "aliases": [
+    "Осенняя игровая площадка"
+   ]
+  },
+  {
    "id": "autumn_soup",
    "name": "Autumn soup",
    "category": "decoration",
@@ -684,6 +736,32 @@
     "https://hayday.fandom.com/ru/wiki/%D0%9E%D1%81%D0%B5%D0%BD%D0%BD%D0%B8%D0%B9_%D1%81%D1%83%D0%BF"
    ],
    "notes": "game_id=Autumn soup; level 1 = no level gate recorded (non-shop item); added: Autumn update 2024"
+  },
+  {
+   "id": "item_decoration_25",
+   "name": "Autumn Wildflowers",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    1,
+    1
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 800,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9E%D1%81%D0%B5%D0%BD%D0%BD%D0%B8%D0%B5_%D0%BF%D0%BE%D0%BB%D0%B5%D0%B2%D1%8B%D0%B5_%D1%86%D0%B2%D0%B5%D1%82%D1%8B"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: special-currency event, currency-shop offer, themed box; added: Summer update 2026",
+   "aliases": [
+    "Осенние полевые цветы"
+   ]
   },
   {
    "id": "award_judges",
@@ -728,6 +806,32 @@
     "https://hayday.fandom.com/ru/wiki/%D0%9A%D0%BE%D0%BD%D0%BA%D1%83%D1%80%D1%81_%D0%B2%D1%8B%D0%BF%D0%B5%D1%87%D0%BA%D0%B8"
    ],
    "notes": "game_id=Bakeoff; level 1 = no level gate recorded (non-shop item); reward/special decoration; obtained via: Farm Pass; added: Winter update 2023"
+  },
+  {
+   "id": "item_decoration_21",
+   "name": "Balancing Stones",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    1,
+    2
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 800,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%91%D0%B0%D0%BB%D0%B0%D0%BD%D1%81%D0%B8%D1%80%D1%83%D1%8E%D1%89%D0%B8%D0%B5_%D0%BA%D0%B0%D0%BC%D0%BD%D0%B8"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer, themed box; added: Summer update 2026",
+   "aliases": [
+    "Балансирующие камни"
+   ]
   },
   {
    "id": "ball_basket",
@@ -862,6 +966,32 @@
    "notes": "level 1 = no level gate recorded (non-shop item); obtained via: global event; added: Summer update 2026"
   },
   {
+   "id": "item_decoration_11",
+   "name": "Banjo Songs",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    2,
+    1
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 149,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9F%D0%B5%D1%81%D0%BD%D0%B8_%D0%BF%D0%BE%D0%B4_%D0%B1%D0%B0%D0%BD%D0%B4%D0%B6%D0%BE"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Spring update 2026",
+   "aliases": [
+    "Песни под банджо"
+   ]
+  },
+  {
    "id": "barn_bounce",
    "name": "Barn bounce",
    "category": "decoration",
@@ -882,6 +1012,32 @@
     "https://hayday.fandom.com/ru/wiki/%D0%90%D0%BC%D0%B1%D0%B0%D1%80%D0%BD%D0%B0%D1%8F_%D0%BB%D1%83%D0%BD%D0%BA%D0%B0"
    ],
    "notes": "level 1 = no level gate recorded (non-shop item); obtained via: currency-shop offer; added: Summer update 2026"
+  },
+  {
+   "id": "item_decoration_6",
+   "name": "Barrel Wagon",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    1,
+    1
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 349,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9F%D0%BE%D0%B2%D0%BE%D0%B7%D0%BA%D0%B0_%D1%81_%D0%B1%D0%BE%D1%87%D0%BA%D0%B0%D0%BC%D0%B8"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Summer update 2025",
+   "aliases": [
+    "Повозка с бочками"
+   ]
   },
   {
    "id": "basketball_hoop",
@@ -1300,6 +1456,32 @@
     "https://hayday.fandom.com/ru/wiki/%D0%9F%D1%82%D0%B8%D1%87%D0%B8%D0%B9_%D0%BB%D0%B5%D1%81"
    ],
    "notes": "game_id=Bird forest; level 1 = no level gate recorded (non-shop item); reward/special decoration; obtained via: currency-shop offer, special-currency event; added: Autumn update 2022"
+  },
+  {
+   "id": "item_decoration",
+   "name": "Bird of Paradise",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    2,
+    1
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "500 film (event currency)"
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%A0%D0%B0%D0%B9%D1%81%D0%BA%D0%B0%D1%8F_%D0%BF%D1%82%D0%B8%D1%86%D0%B0"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: design contest; added: Summer update 2026",
+   "aliases": [
+    "Райская птица"
+   ]
   },
   {
    "id": "bird_watchtower",
@@ -2180,28 +2362,6 @@
    "notes": "level 1 = no level gate recorded (non-shop item); obtained via: currency-shop offer; added: Summer update 2026"
   },
   {
-   "id": "card_game_fence",
-   "name": "Card game fence",
-   "category": "decoration",
-   "footprint": [
-    1,
-    1
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "not sold in shop (source lists 999-diamond placeholder)"
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9E%D0%B3%D1%80%D0%B0%D0%B4%D0%B0_%D1%81_%D0%BA%D0%B0%D1%80%D1%82%D0%B0%D0%BC%D0%B8"
-   ],
-   "notes": "level 1 = no level gate recorded (non-shop item); obtained via: themed box; added: Summer update 2026"
-  },
-  {
    "id": "cardboard_fun",
    "name": "Cardboard fun",
    "category": "decoration",
@@ -2554,6 +2714,32 @@
    "notes": "game_id=Carved Turkey; level 1 = no level gate recorded (non-shop item); reward/special decoration; obtained via: currency-shop offer; added: Autumn update 2022"
   },
   {
+   "id": "item_decoration_10",
+   "name": "Cascade Pond",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    3,
+    3
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 399,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9F%D1%80%D1%83%D0%B4-%D0%BA%D0%B0%D1%81%D0%BA%D0%B0%D0%B4"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Spring update 2026",
+   "aliases": [
+    "Пруд-каскад"
+   ]
+  },
+  {
    "id": "cascading_pots",
    "name": "Cascading pots",
    "category": "decoration",
@@ -2574,6 +2760,32 @@
     "https://hayday.fandom.com/ru/wiki/%D0%93%D0%BE%D1%80%D1%88%D0%BA%D0%B8_%D1%81_%D0%B7%D0%BE%D0%BB%D0%BE%D1%82%D0%BE%D0%BC"
    ],
    "notes": "game_id=Cascading pots; level 1 = no level gate recorded (non-shop item); added: Winter update 2024"
+  },
+  {
+   "id": "item_decoration_27",
+   "name": "Cascading Waterfall",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    2,
+    2
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 800,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9A%D0%B0%D1%81%D0%BA%D0%B0%D0%B4%D0%BD%D1%8B%D0%B9_%D0%B2%D0%BE%D0%B4%D0%BE%D0%BF%D0%B0%D0%B4"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer, themed box; added: Summer update 2026",
+   "aliases": [
+    "Каскадный водопад"
+   ]
   },
   {
    "id": "caterpillar_decor",
@@ -3654,6 +3866,32 @@
    "notes": "game_id=Cowboy accessories; level 1 = no level gate recorded (non-shop item); obtained via: special-currency event, currency-shop offer, other, themed box; added: Summer update 2025"
   },
   {
+   "id": "item_decoration_12",
+   "name": "Cowboy Golf",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    3,
+    2
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 299,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9A%D0%BE%D0%B2%D0%B1%D0%BE%D0%B9%D1%81%D0%BA%D0%B8%D0%B9_%D0%B3%D0%BE%D0%BB%D1%8C%D1%84"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Spring update 2025",
+   "aliases": [
+    "Ковбойский гольф"
+   ]
+  },
+  {
    "id": "cowboy_nap_spot",
    "name": "Cowboy nap spot",
    "category": "decoration",
@@ -3872,6 +4110,32 @@
     "https://hayday.fandom.com/ru/wiki/%D0%90%D1%80%D0%B0%D0%B1%D1%81%D0%BA%D0%B8%D0%B9_%D1%83%D0%B3%D0%BE%D0%BB%D0%BE%D0%BA_%D0%B4%D0%BB%D1%8F_%D0%BF%D0%B8%D0%BA%D0%BD%D0%B8%D0%BA%D0%B0"
    ],
    "notes": "level 1 = no level gate recorded (non-shop item); reward/special decoration; obtained via: other; added: Winter update 2025"
+  },
+  {
+   "id": "item_decoration_3",
+   "name": "Croquet Game",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    3,
+    2
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "not sold in shop (source lists 999-diamond placeholder)"
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%98%D0%B3%D1%80%D0%B0_%D0%B2_%D0%BA%D1%80%D0%BE%D0%BA%D0%B5%D1%82"
+   ],
+   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: county fair; added: Summer update 2025",
+   "aliases": [
+    "Игра в крокет"
+   ]
   },
   {
    "id": "cross_obstacle",
@@ -5720,6 +5984,32 @@
    "notes": "game_id=GnomeFirefighter; level 1 = no level gate recorded (non-shop item); reward/special decoration; obtained via: derby; added: Autumn update 2018; en list: Derby"
   },
   {
+   "id": "item_decoration_22",
+   "name": "Firefly Grotto",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    3,
+    2
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 800,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%93%D1%80%D0%BE%D1%82_%D1%81%D0%B2%D0%B5%D1%82%D0%BB%D1%8F%D1%87%D0%BA%D0%BE%D0%B2"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer, themed box; added: Summer update 2026",
+   "aliases": [
+    "Грот светлячков"
+   ]
+  },
+  {
    "id": "fireworks_selection",
    "name": "Fireworks selection",
    "category": "decoration",
@@ -6160,6 +6450,32 @@
     "https://hayday.fandom.com/ru/wiki/%D0%9B%D1%83%D0%BA%D0%BE%D0%B2%D0%B8%D1%87%D0%BD%D1%8B%D0%B5_%D1%86%D0%B2%D0%B5%D1%82%D1%8B"
    ],
    "notes": "game_id=Flower Bulbs; level 1 = no level gate recorded (non-shop item); reward/special decoration; obtained via: currency-shop offer; added: Spring update 2022"
+  },
+  {
+   "id": "item_decoration_17",
+   "name": "Flower Crown (decoration)",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    1,
+    1
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "not sold in shop (source lists 999-diamond placeholder)"
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9A%D0%BE%D1%80%D0%BE%D0%BD%D0%B0_%D0%B8%D0%B7_%D1%86%D0%B2%D0%B5%D1%82%D0%BE%D0%B2_(%D1%83%D0%BA%D1%80%D0%B0%D1%88%D0%B5%D0%BD%D0%B8%D0%B5)"
+   ],
+   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: currency-shop offer; added: Winter update 2025",
+   "aliases": [
+    "Корона из цветов (украшение)"
+   ]
   },
   {
    "id": "flower_girl",
@@ -6624,6 +6940,32 @@
     "https://hayday.fandom.com/ru/wiki/%D0%9A%D0%BE%D1%80%D0%BE%D0%BB%D1%8C_%D0%BB%D1%8F%D0%B3%D1%83%D1%88%D0%B5%D0%BA_(%D0%BF%D1%80%D0%B8%D0%B7)"
    ],
    "notes": "collection-prize variant; game_id=FrogKing; level 1 = no level gate recorded (non-shop item); obtained via: collection, decoration chest"
+  },
+  {
+   "id": "item_decoration_23",
+   "name": "Frog Stones",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    2,
+    3
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 800,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9A%D0%B0%D0%BC%D0%BD%D0%B8-%D0%BB%D1%8F%D0%B3%D1%83%D1%88%D0%BA%D0%B8"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer, themed box; added: Summer update 2026",
+   "aliases": [
+    "Камни-лягушки"
+   ]
   },
   {
    "id": "frozen_train",
@@ -8011,6 +8353,32 @@
    "notes": "level 1 = no level gate recorded (non-shop item); obtained via: county fair; added: Summer update 2026"
   },
   {
+   "id": "item_decoration_18",
+   "name": "Hay Bale Seats",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    1,
+    2
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "not sold in shop (source lists 999-diamond placeholder)"
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%A1%D0%B8%D0%B4%D0%B5%D0%BD%D1%8C%D1%8F_%D0%B8%D0%B7_%D1%82%D1%8E%D0%BA%D0%BE%D0%B2_%D1%81%D0%B5%D0%BD%D0%B0"
+   ],
+   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: special-currency event; added: Spring update 2026",
+   "aliases": [
+    "Сиденья из тюков сена"
+   ]
+  },
+  {
    "id": "hay_chicken",
    "name": "Hay chicken",
    "category": "decoration",
@@ -8251,6 +8619,84 @@
     "https://hayday.fandom.com/ru/wiki/%D0%9B%D0%B0%D0%B1%D0%B8%D1%80%D0%B8%D0%BD%D1%82_%D0%B8%D0%B7_%D0%B6%D0%B8%D0%B2%D0%BE%D0%B9_%D0%B8%D0%B7%D0%B3%D0%BE%D1%80%D0%BE%D0%B4%D0%B8"
    ],
    "notes": "level 1 = no level gate recorded (non-shop item); added: Summer update 2025"
+  },
+  {
+   "id": "item_decoration_32",
+   "name": "Hedgehog Bath",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    2,
+    2
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 800,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%95%D0%B6%D0%B8%D0%BD%D0%B0%D1%8F_%D0%BA%D1%83%D0%BF%D0%B0%D0%BB%D1%8C%D0%BD%D1%8F"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer; added: Summer update 2026",
+   "aliases": [
+    "Ежиная купальня"
+   ]
+  },
+  {
+   "id": "item_decoration_4",
+   "name": "Hedgehog Hut",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    2,
+    1
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "not sold in shop (source lists 999-diamond placeholder)"
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%95%D0%B6%D0%B8%D0%BD%D0%B0%D1%8F_%D0%B8%D0%B7%D0%B1%D1%83%D1%88%D0%BA%D0%B0"
+   ],
+   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: county fair; added: Summer update 2026",
+   "aliases": [
+    "Ежиная избушка"
+   ]
+  },
+  {
+   "id": "item_decoration_28",
+   "name": "Hedgehog Swing",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    1,
+    2
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 800,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%95%D0%B6%D0%B8%D0%BD%D1%8B%D0%B5_%D0%BA%D0%B0%D1%87%D0%B5%D0%BB%D0%B8"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer, themed box; added: Summer update 2026",
+   "aliases": [
+    "Ежиные качели"
+   ]
   },
   {
    "id": "height_display",
@@ -9331,6 +9777,32 @@
    "notes": "game_id=Kennel; level 1 = no level gate recorded (non-shop item); obtained via: global event; added: Autumn update 2023"
   },
   {
+   "id": "item_decoration_13",
+   "name": "Kitten Play Area",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    3,
+    2
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 299,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%98%D0%B3%D1%80%D0%BE%D0%B2%D0%B0%D1%8F_%D0%B7%D0%BE%D0%BD%D0%B0_%D0%B4%D0%BB%D1%8F_%D0%BA%D0%BE%D1%82%D1%8F%D1%82"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Spring update 2025",
+   "aliases": [
+    "Игровая зона для котят"
+   ]
+  },
+  {
    "id": "knitter_chicks",
    "name": "Knitter chicks",
    "category": "decoration",
@@ -9573,6 +10045,32 @@
    "notes": "game_id=DerbyTrophy3; level 1 = no level gate recorded (non-shop item); reward/special decoration; obtained via: derby; en list: Derby"
   },
   {
+   "id": "item_decoration_15",
+   "name": "Large Winter Maple",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    3,
+    3
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "not sold in shop (source lists 999-diamond placeholder)"
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%91%D0%BE%D0%BB%D1%8C%D1%88%D0%BE%D0%B9_%D0%B7%D0%B8%D0%BC%D0%BD%D0%B8%D0%B9_%D0%BA%D0%BB%D1%91%D0%BD"
+   ],
+   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: other; added: Winter update 2025",
+   "aliases": [
+    "Большой зимний клён"
+   ]
+  },
+  {
    "id": "laundry",
    "name": "Laundry",
    "category": "decoration",
@@ -9727,6 +10225,37 @@
    "notes": "game_id=LeafPile; level 1 = no level gate recorded (non-shop item); obtained via: currency-shop offer, special-currency event, movie night (ads); added: Summer update 2018; en list: Packages"
   },
   {
+   "id": "item_decoration_29",
+   "name": "Leafy Path",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    1,
+    1
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 800,
+    "other": null
+   },
+   "flippable": false,
+   "connect": {
+    "group": "item_decoration_29",
+    "style": "path"
+   },
+   "layer": "ground",
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%94%D0%BE%D1%80%D0%BE%D0%B6%D0%BA%D0%B0_%D1%81_%D0%BB%D0%B8%D1%81%D1%82%D1%8C%D1%8F%D0%BC%D0%B8"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer, other, themed box; added: Summer update 2026",
+   "aliases": [
+    "Дорожка с листьями"
+   ]
+  },
+  {
    "id": "leprechaun_balloon",
    "name": "Leprechaun balloon",
    "category": "decoration",
@@ -9879,6 +10408,58 @@
     "https://hayday.fandom.com/ru/wiki/%D0%A0%D0%B0%D0%BA%D0%BE%D0%B2%D1%8B%D0%B9_%D0%B0%D1%82%D1%82%D1%80%D0%B0%D0%BA%D1%86%D0%B8%D0%BE%D0%BD"
    ],
    "notes": "game_id=Lobster ride; level 1 = no level gate recorded (non-shop item); obtained via: special-currency event; added: Autumn update 2024"
+  },
+  {
+   "id": "item_decoration_5",
+   "name": "Local Honey",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    2,
+    2
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "not sold in shop (source lists 999-diamond placeholder)"
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9C%D0%B5%D1%81%D1%82%D0%BD%D1%8B%D0%B9_%D0%BC%D1%91%D0%B4"
+   ],
+   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: Farm Pass; added: Summer update 2026",
+   "aliases": [
+    "Местный мёд"
+   ]
+  },
+  {
+   "id": "item_decoration_7",
+   "name": "Log Resort",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    3,
+    3
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 399,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%91%D1%80%D0%B5%D0%B2%D0%B5%D0%BD%D1%87%D0%B0%D1%82%D1%8B%D0%B9_%D0%BA%D1%83%D1%80%D0%BE%D1%80%D1%82"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Winter update 2025",
+   "aliases": [
+    "Бревенчатый курорт"
+   ]
   },
   {
    "id": "lollipop_cake",
@@ -10863,7 +11444,12 @@
     "diamonds": null,
     "other": "not sold in shop (source lists 999-diamond placeholder)"
    },
-   "flippable": true,
+   "flippable": false,
+   "connect": {
+    "group": "minigolf_practice_track",
+    "style": "path"
+   },
+   "layer": "ground",
    "data_status": "community",
    "sources": [
     "https://hayday.fandom.com/ru/wiki/%D0%9F%D0%BE%D0%BB%D0%B5_%D0%B4%D0%BB%D1%8F_%D0%BC%D0%B8%D0%BD%D0%B8-%D0%B3%D0%BE%D0%BB%D1%8C%D1%84%D0%B0"
@@ -13597,6 +14183,32 @@
    "notes": "game_id=FlowerTire; obtained via: shop; en list: Nature/Ornaments L23 cost '4,000 [coin]'"
   },
   {
+   "id": "item_decoration_8",
+   "name": "Round Arena",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    4,
+    4
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 399,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9A%D1%80%D1%83%D0%B3%D0%BB%D1%8B%D0%B9_%D0%BC%D0%B0%D0%BD%D0%B5%D0%B6"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Winter update 2025",
+   "aliases": [
+    "Круглый манеж"
+   ]
+  },
+  {
    "id": "round_hay_bales",
    "name": "Round Hay Bales",
    "category": "decoration",
@@ -14123,6 +14735,32 @@
    "notes": "game_id=Scuba gear; level 1 = no level gate recorded (non-shop item); reward/special decoration; obtained via: expansion plot; added: Winter update 2018; en list: Expansion"
   },
   {
+   "id": "item_decoration_20",
+   "name": "Seafood Market",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    3,
+    2
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "not sold in shop (source lists 999-diamond placeholder)"
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%A0%D1%8B%D0%BD%D0%BE%D0%BA_%D0%BC%D0%BE%D1%80%D0%B5%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D0%B8%D1%80%D0%B2"
+   ],
+   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: other; added: Summer update 2026",
+   "aliases": [
+    "Рынок морепродукирв"
+   ]
+  },
+  {
    "id": "seagull_s_nest",
    "name": "Seagull's nest",
    "category": "decoration",
@@ -14165,6 +14803,32 @@
     "https://hayday.fandom.com/ru/wiki/%D0%9A%D0%BE%D0%BD%D0%BA%D1%83%D1%80%D1%81_%D0%BF%D0%BE_%D0%BC%D0%B5%D1%82%D0%B0%D0%BD%D0%B8%D1%8E_%D1%81%D0%B5%D0%BC%D0%B5%D1%87%D0%B5%D0%BA"
    ],
    "notes": "game_id=Seed spitting; level 1 = no level gate recorded (non-shop item); reward/special decoration; obtained via: Farm Pass; added: Winter update 2022"
+  },
+  {
+   "id": "item_decoration_16",
+   "name": "Selfie Friends",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    3,
+    3
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "not sold in shop (source lists 999-diamond placeholder)"
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%A1%D0%B5%D0%BB%D1%84%D0%B8-%D0%B4%D1%80%D1%83%D0%B7%D1%8C%D1%8F"
+   ],
+   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: other; added: Winter update 2025",
+   "aliases": [
+    "Селфи-друзья"
+   ]
   },
   {
    "id": "selling_cookies",
@@ -14625,6 +15289,32 @@
     "https://hayday.fandom.com/ru/wiki/%D0%A1%D0%BF%D1%8F%D1%89%D0%B0%D1%8F_%D0%BB%D0%B8%D1%81%D0%B0"
    ],
    "notes": "game_id=Sleeping fox; level 1 = no level gate recorded (non-shop item); reward/special decoration; obtained via: currency-shop offer, task event; added: Spring update 2022; en list: Packages"
+  },
+  {
+   "id": "item_decoration_26",
+   "name": "Sleepy Sneeze",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    1,
+    1
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 800,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%A1%D0%BE%D0%BD%D0%BD%D1%8B%D0%B9_%D1%87%D0%B8%D1%85"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer; added: Summer update 2026",
+   "aliases": [
+    "Сонный чих"
+   ]
   },
   {
    "id": "slingshot_range",
@@ -15114,6 +15804,32 @@
    "notes": "game_id=Snowman Greg; level 1 = no level gate recorded (non-shop item); reward/special decoration; added: Winter update 2022"
   },
   {
+   "id": "item",
+   "name": "Snowmobile Shed",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    2,
+    2
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "400 film (event currency)"
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%A1%D0%B0%D1%80%D0%B0%D0%B9_%D0%B4%D0%BB%D1%8F_%D1%81%D0%BD%D0%B5%D0%B3%D0%BE%D1%85%D0%BE%D0%B4%D0%BE%D0%B2"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: design contest; added: Winter update 2025",
+   "aliases": [
+    "Сарай для снегоходов"
+   ]
+  },
+  {
    "id": "snowy_refuge",
    "name": "Snowy refuge",
    "category": "decoration",
@@ -15554,6 +16270,32 @@
    "notes": "game_id=Spring of serenity; level 1 = no level gate recorded (non-shop item); added: Winter update 2024"
   },
   {
+   "id": "item_decoration_9",
+   "name": "Spring Picnic",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    3,
+    4
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 399,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%92%D0%B5%D1%81%D0%B5%D0%BD%D0%BD%D0%B8%D0%B9_%D0%BF%D0%B8%D0%BA%D0%BD%D0%B8%D0%BA"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Winter update 2025",
+   "aliases": [
+    "Весенний пикник"
+   ]
+  },
+  {
    "id": "sprinkler_fun",
    "name": "Sprinkler fun",
    "category": "decoration",
@@ -15643,6 +16385,32 @@
     "https://hayday.fandom.com/ru/wiki/%D0%A1%D1%82%D0%B0%D1%82%D1%83%D1%8F_(%D0%BF%D1%80%D0%B8%D0%B7)"
    ],
    "notes": "collection-prize variant; game_id=GardenBoyStatue; level 1 = no level gate recorded (non-shop item)"
+  },
+  {
+   "id": "item_decoration_31",
+   "name": "Stone Fox",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    3,
+    3
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 800,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9A%D0%B0%D0%BC%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9_%D0%BB%D0%B8%D1%81"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: other; added: Summer update 2026",
+   "aliases": [
+    "Каменный лис"
+   ]
   },
   {
    "id": "stone_lemurs",
@@ -16152,6 +16920,32 @@
    "notes": "game_id=Sun Dial; level 1 = no level gate recorded (non-shop item); obtained via: derby; added: Summer update 2019; en list: Derby"
   },
   {
+   "id": "item_decoration_19",
+   "name": "Sunflower Button",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    2,
+    1
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "not sold in shop (source lists 999-diamond placeholder)"
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9A%D0%BD%D0%BE%D0%BF%D0%BA%D0%B0_%D0%BF%D0%BE%D0%B4%D0%BE%D0%BB%D0%BD%D1%83%D1%85%D0%BE%D0%B2"
+   ],
+   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: global event; added: Summer update 2026",
+   "aliases": [
+    "Кнопка подолнухов"
+   ]
+  },
+  {
    "id": "sunseeking",
    "name": "Sunseeking",
    "category": "decoration",
@@ -16260,6 +17054,32 @@
     "https://hayday.fandom.com/ru/wiki/%D0%A1%D0%B2%D0%B8%D0%BD%D1%8C%D1%8F-%D1%81%D1%91%D1%80%D1%84%D0%B5%D1%80"
    ],
    "notes": "game_id=Valley trophy Surfer; level 1 = no level gate recorded (non-shop item); reward/special decoration; obtained via: valley; added: Spring update 2020; en list: Valley"
+  },
+  {
+   "id": "item_decoration_24",
+   "name": "Suspension Bridge",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    1,
+    3
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": 800,
+    "other": null
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%9F%D0%BE%D0%B4%D0%B2%D0%B5%D1%81%D0%BD%D0%BE%D0%B9_%D0%BC%D0%BE%D1%81%D1%82"
+   ],
+   "notes": "English name unavailable; Russian in-game name; obtained via: themed box; added: Summer update 2026",
+   "aliases": [
+    "Подвесной мост"
+   ]
   },
   {
    "id": "taiko_drummer",
@@ -18180,6 +19000,32 @@
    "notes": "game_id=Lumberjacks; level 1 = no level gate recorded (non-shop item); obtained via: task event; added: Autumn update 2024"
   },
   {
+   "id": "item_decoration_14",
+   "name": "Winter Maple Sapling",
+   "category": "decoration",
+   "name_status": "unofficial_translation",
+   "footprint": [
+    1,
+    1
+   ],
+   "footprint_status": "community",
+   "unlock_level": 1,
+   "cost": {
+    "coins": null,
+    "diamonds": null,
+    "other": "not sold in shop (source lists 999-diamond placeholder)"
+   },
+   "flippable": true,
+   "data_status": "community",
+   "sources": [
+    "https://hayday.fandom.com/ru/wiki/%D0%A1%D0%B0%D0%B6%D0%B0%D0%BD%D0%B5%D1%86_%D0%B7%D0%B8%D0%BC%D0%BD%D0%B5%D0%B3%D0%BE_%D0%BA%D0%BB%D1%91%D0%BD%D0%B0"
+   ],
+   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: other; added: Winter update 2025",
+   "aliases": [
+    "Сажанец зимнего клёна"
+   ]
+  },
+  {
    "id": "winter_post_office",
    "name": "Winter post office",
    "category": "decoration",
@@ -18813,732 +19659,6 @@
     "https://hayday.fandom.com/ru/wiki/%D0%96%D1%91%D0%BB%D1%82%D0%B0%D1%8F_%D1%82%D0%B5%D0%BA%D0%BE%D0%BC%D0%B0"
    ],
    "notes": "level 1 = no level gate recorded (non-shop item); obtained via: currency-shop offer, themed box; added: Spring update 2026"
-  },
-  {
-   "id": "item_decoration_21",
-   "name": "Балансирующие камни",
-   "category": "decoration",
-   "footprint": [
-    1,
-    2
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 800,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%91%D0%B0%D0%BB%D0%B0%D0%BD%D1%81%D0%B8%D1%80%D1%83%D1%8E%D1%89%D0%B8%D0%B5_%D0%BA%D0%B0%D0%BC%D0%BD%D0%B8"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer, themed box; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_15",
-   "name": "Большой зимний клён",
-   "category": "decoration",
-   "footprint": [
-    3,
-    3
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "not sold in shop (source lists 999-diamond placeholder)"
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%91%D0%BE%D0%BB%D1%8C%D1%88%D0%BE%D0%B9_%D0%B7%D0%B8%D0%BC%D0%BD%D0%B8%D0%B9_%D0%BA%D0%BB%D1%91%D0%BD"
-   ],
-   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: other; added: Winter update 2025"
-  },
-  {
-   "id": "item_decoration_7",
-   "name": "Бревенчатый курорт",
-   "category": "decoration",
-   "footprint": [
-    3,
-    3
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 399,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%91%D1%80%D0%B5%D0%B2%D0%B5%D0%BD%D1%87%D0%B0%D1%82%D1%8B%D0%B9_%D0%BA%D1%83%D1%80%D0%BE%D1%80%D1%82"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Winter update 2025"
-  },
-  {
-   "id": "item_decoration_9",
-   "name": "Весенний пикник",
-   "category": "decoration",
-   "footprint": [
-    3,
-    4
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 399,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%92%D0%B5%D1%81%D0%B5%D0%BD%D0%BD%D0%B8%D0%B9_%D0%BF%D0%B8%D0%BA%D0%BD%D0%B8%D0%BA"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Winter update 2025"
-  },
-  {
-   "id": "item_decoration_22",
-   "name": "Грот светлячков",
-   "category": "decoration",
-   "footprint": [
-    3,
-    2
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 800,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%93%D1%80%D0%BE%D1%82_%D1%81%D0%B2%D0%B5%D1%82%D0%BB%D1%8F%D1%87%D0%BA%D0%BE%D0%B2"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer, themed box; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_29",
-   "name": "Дорожка с листьями",
-   "category": "decoration",
-   "footprint": [
-    1,
-    1
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 800,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%94%D0%BE%D1%80%D0%BE%D0%B6%D0%BA%D0%B0_%D1%81_%D0%BB%D0%B8%D1%81%D1%82%D1%8C%D1%8F%D0%BC%D0%B8"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer, other, themed box; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_4",
-   "name": "Ежиная избушка",
-   "category": "decoration",
-   "footprint": [
-    2,
-    1
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "not sold in shop (source lists 999-diamond placeholder)"
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%95%D0%B6%D0%B8%D0%BD%D0%B0%D1%8F_%D0%B8%D0%B7%D0%B1%D1%83%D1%88%D0%BA%D0%B0"
-   ],
-   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: county fair; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_32",
-   "name": "Ежиная купальня",
-   "category": "decoration",
-   "footprint": [
-    2,
-    2
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 800,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%95%D0%B6%D0%B8%D0%BD%D0%B0%D1%8F_%D0%BA%D1%83%D0%BF%D0%B0%D0%BB%D1%8C%D0%BD%D1%8F"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_28",
-   "name": "Ежиные качели",
-   "category": "decoration",
-   "footprint": [
-    1,
-    2
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 800,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%95%D0%B6%D0%B8%D0%BD%D1%8B%D0%B5_%D0%BA%D0%B0%D1%87%D0%B5%D0%BB%D0%B8"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer, themed box; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_3",
-   "name": "Игра в крокет",
-   "category": "decoration",
-   "footprint": [
-    3,
-    2
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "not sold in shop (source lists 999-diamond placeholder)"
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%98%D0%B3%D1%80%D0%B0_%D0%B2_%D0%BA%D1%80%D0%BE%D0%BA%D0%B5%D1%82"
-   ],
-   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: county fair; added: Summer update 2025"
-  },
-  {
-   "id": "item_decoration_13",
-   "name": "Игровая зона для котят",
-   "category": "decoration",
-   "footprint": [
-    3,
-    2
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 299,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%98%D0%B3%D1%80%D0%BE%D0%B2%D0%B0%D1%8F_%D0%B7%D0%BE%D0%BD%D0%B0_%D0%B4%D0%BB%D1%8F_%D0%BA%D0%BE%D1%82%D1%8F%D1%82"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Spring update 2025"
-  },
-  {
-   "id": "item_decoration_31",
-   "name": "Каменный лис",
-   "category": "decoration",
-   "footprint": [
-    3,
-    3
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 800,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9A%D0%B0%D0%BC%D0%B5%D0%BD%D0%BD%D1%8B%D0%B9_%D0%BB%D0%B8%D1%81"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: other; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_23",
-   "name": "Камни-лягушки",
-   "category": "decoration",
-   "footprint": [
-    2,
-    3
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 800,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9A%D0%B0%D0%BC%D0%BD%D0%B8-%D0%BB%D1%8F%D0%B3%D1%83%D1%88%D0%BA%D0%B8"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer, themed box; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_27",
-   "name": "Каскадный водопад",
-   "category": "decoration",
-   "footprint": [
-    2,
-    2
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 800,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9A%D0%B0%D1%81%D0%BA%D0%B0%D0%B4%D0%BD%D1%8B%D0%B9_%D0%B2%D0%BE%D0%B4%D0%BE%D0%BF%D0%B0%D0%B4"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer, themed box; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_19",
-   "name": "Кнопка подолнухов",
-   "category": "decoration",
-   "footprint": [
-    2,
-    1
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "not sold in shop (source lists 999-diamond placeholder)"
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9A%D0%BD%D0%BE%D0%BF%D0%BA%D0%B0_%D0%BF%D0%BE%D0%B4%D0%BE%D0%BB%D0%BD%D1%83%D1%85%D0%BE%D0%B2"
-   ],
-   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: global event; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_12",
-   "name": "Ковбойский гольф",
-   "category": "decoration",
-   "footprint": [
-    3,
-    2
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 299,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9A%D0%BE%D0%B2%D0%B1%D0%BE%D0%B9%D1%81%D0%BA%D0%B8%D0%B9_%D0%B3%D0%BE%D0%BB%D1%8C%D1%84"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Spring update 2025"
-  },
-  {
-   "id": "item_decoration_17",
-   "name": "Корона из цветов (украшение)",
-   "category": "decoration",
-   "footprint": [
-    1,
-    1
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "not sold in shop (source lists 999-diamond placeholder)"
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9A%D0%BE%D1%80%D0%BE%D0%BD%D0%B0_%D0%B8%D0%B7_%D1%86%D0%B2%D0%B5%D1%82%D0%BE%D0%B2_(%D1%83%D0%BA%D1%80%D0%B0%D1%88%D0%B5%D0%BD%D0%B8%D0%B5)"
-   ],
-   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: currency-shop offer; added: Winter update 2025"
-  },
-  {
-   "id": "item_decoration_8",
-   "name": "Круглый манеж",
-   "category": "decoration",
-   "footprint": [
-    4,
-    4
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 399,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9A%D1%80%D1%83%D0%B3%D0%BB%D1%8B%D0%B9_%D0%BC%D0%B0%D0%BD%D0%B5%D0%B6"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Winter update 2025"
-  },
-  {
-   "id": "item_decoration_5",
-   "name": "Местный мёд",
-   "category": "decoration",
-   "footprint": [
-    2,
-    2
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "not sold in shop (source lists 999-diamond placeholder)"
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9C%D0%B5%D1%81%D1%82%D0%BD%D1%8B%D0%B9_%D0%BC%D1%91%D0%B4"
-   ],
-   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: Farm Pass; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_25",
-   "name": "Осенние полевые цветы",
-   "category": "decoration",
-   "footprint": [
-    1,
-    1
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 800,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9E%D1%81%D0%B5%D0%BD%D0%BD%D0%B8%D0%B5_%D0%BF%D0%BE%D0%BB%D0%B5%D0%B2%D1%8B%D0%B5_%D1%86%D0%B2%D0%B5%D1%82%D1%8B"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: special-currency event, currency-shop offer, themed box; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_2",
-   "name": "Осенний мост",
-   "category": "decoration",
-   "footprint": [
-    3,
-    1
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "800 film (event currency)"
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9E%D1%81%D0%B5%D0%BD%D0%BD%D0%B8%D0%B9_%D0%BC%D0%BE%D1%81%D1%82"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: design contest; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_30",
-   "name": "Осенняя игровая площадка",
-   "category": "decoration",
-   "footprint": [
-    3,
-    2
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 800,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9E%D1%81%D0%B5%D0%BD%D0%BD%D1%8F%D1%8F_%D0%B8%D0%B3%D1%80%D0%BE%D0%B2%D0%B0%D1%8F_%D0%BF%D0%BB%D0%BE%D1%89%D0%B0%D0%B4%D0%BA%D0%B0"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_11",
-   "name": "Песни под банджо",
-   "category": "decoration",
-   "footprint": [
-    2,
-    1
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 149,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9F%D0%B5%D1%81%D0%BD%D0%B8_%D0%BF%D0%BE%D0%B4_%D0%B1%D0%B0%D0%BD%D0%B4%D0%B6%D0%BE"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Spring update 2026"
-  },
-  {
-   "id": "item_decoration_6",
-   "name": "Повозка с бочками",
-   "category": "decoration",
-   "footprint": [
-    1,
-    1
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 349,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9F%D0%BE%D0%B2%D0%BE%D0%B7%D0%BA%D0%B0_%D1%81_%D0%B1%D0%BE%D1%87%D0%BA%D0%B0%D0%BC%D0%B8"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Summer update 2025"
-  },
-  {
-   "id": "item_decoration_24",
-   "name": "Подвесной мост",
-   "category": "decoration",
-   "footprint": [
-    1,
-    3
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 800,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9F%D0%BE%D0%B4%D0%B2%D0%B5%D1%81%D0%BD%D0%BE%D0%B9_%D0%BC%D0%BE%D1%81%D1%82"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: themed box; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_10",
-   "name": "Пруд-каскад",
-   "category": "decoration",
-   "footprint": [
-    3,
-    3
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 399,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%9F%D1%80%D1%83%D0%B4-%D0%BA%D0%B0%D1%81%D0%BA%D0%B0%D0%B4"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: shop, monthly decoration; added: Spring update 2026"
-  },
-  {
-   "id": "item_decoration",
-   "name": "Райская птица",
-   "category": "decoration",
-   "footprint": [
-    2,
-    1
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "500 film (event currency)"
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%A0%D0%B0%D0%B9%D1%81%D0%BA%D0%B0%D1%8F_%D0%BF%D1%82%D0%B8%D1%86%D0%B0"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: design contest; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_20",
-   "name": "Рынок морепродукирв",
-   "category": "decoration",
-   "footprint": [
-    3,
-    2
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "not sold in shop (source lists 999-diamond placeholder)"
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%A0%D1%8B%D0%BD%D0%BE%D0%BA_%D0%BC%D0%BE%D1%80%D0%B5%D0%BF%D1%80%D0%BE%D0%B4%D1%83%D0%BA%D0%B8%D1%80%D0%B2"
-   ],
-   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: other; added: Summer update 2026"
-  },
-  {
-   "id": "item_decoration_14",
-   "name": "Сажанец зимнего клёна",
-   "category": "decoration",
-   "footprint": [
-    1,
-    1
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "not sold in shop (source lists 999-diamond placeholder)"
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%A1%D0%B0%D0%B6%D0%B0%D0%BD%D0%B5%D1%86_%D0%B7%D0%B8%D0%BC%D0%BD%D0%B5%D0%B3%D0%BE_%D0%BA%D0%BB%D1%91%D0%BD%D0%B0"
-   ],
-   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: other; added: Winter update 2025"
-  },
-  {
-   "id": "item",
-   "name": "Сарай для снегоходов",
-   "category": "decoration",
-   "footprint": [
-    2,
-    2
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "400 film (event currency)"
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%A1%D0%B0%D1%80%D0%B0%D0%B9_%D0%B4%D0%BB%D1%8F_%D1%81%D0%BD%D0%B5%D0%B3%D0%BE%D1%85%D0%BE%D0%B4%D0%BE%D0%B2"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: design contest; added: Winter update 2025"
-  },
-  {
-   "id": "item_decoration_16",
-   "name": "Селфи-друзья",
-   "category": "decoration",
-   "footprint": [
-    3,
-    3
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "not sold in shop (source lists 999-diamond placeholder)"
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%A1%D0%B5%D0%BB%D1%84%D0%B8-%D0%B4%D1%80%D1%83%D0%B7%D1%8C%D1%8F"
-   ],
-   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: other; added: Winter update 2025"
-  },
-  {
-   "id": "item_decoration_18",
-   "name": "Сиденья из тюков сена",
-   "category": "decoration",
-   "footprint": [
-    1,
-    2
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": null,
-    "other": "not sold in shop (source lists 999-diamond placeholder)"
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%A1%D0%B8%D0%B4%D0%B5%D0%BD%D1%8C%D1%8F_%D0%B8%D0%B7_%D1%82%D1%8E%D0%BA%D0%BE%D0%B2_%D1%81%D0%B5%D0%BD%D0%B0"
-   ],
-   "notes": "English name unavailable; Russian in-game name; level 1 = no level gate recorded (non-shop item); obtained via: special-currency event; added: Spring update 2026"
-  },
-  {
-   "id": "item_decoration_26",
-   "name": "Сонный чих",
-   "category": "decoration",
-   "footprint": [
-    1,
-    1
-   ],
-   "footprint_status": "community",
-   "unlock_level": 1,
-   "cost": {
-    "coins": null,
-    "diamonds": 800,
-    "other": null
-   },
-   "flippable": true,
-   "data_status": "community",
-   "sources": [
-    "https://hayday.fandom.com/ru/wiki/%D0%A1%D0%BE%D0%BD%D0%BD%D1%8B%D0%B9_%D1%87%D0%B8%D1%85"
-   ],
-   "notes": "English name unavailable; Russian in-game name; obtained via: currency-shop offer; added: Summer update 2026"
   }
  ]
 }

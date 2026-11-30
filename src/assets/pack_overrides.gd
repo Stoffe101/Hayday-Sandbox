@@ -373,6 +373,15 @@ static func _clean_catalog_entry(e: Dictionary, iid: String, errors: Array) -> D
 				else:
 					errors.append("catalogue overrides: %s.unlock_level must be a non-negative integer" % iid)
 					return {}
+			"name":
+				# The item's English name from the user's own game texts (ItemDatabase.apply_overrides
+				# accepts English names only and reports the rest).
+				if val is String and not (val as String).strip_edges().is_empty():
+					out["name"] = (val as String).strip_edges()
+					useful = true
+				else:
+					errors.append("catalogue overrides: %s.name must be a non-empty string" % iid)
+					return {}
 			"change":
 				if not str(val) in CATALOG_CHANGES:
 					errors.append("catalogue overrides: %s.change '%s' is unknown (kept)" % [iid, str(val)])

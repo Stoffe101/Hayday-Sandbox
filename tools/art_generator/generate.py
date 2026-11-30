@@ -136,7 +136,12 @@ def main() -> int:
         if only and not any(it["id"] in only for it in members):
             continue
         fpk = art_fingerprint(rep)
-        if not a.force and cache.get(fk) == fpk and all(it.get("art", it["id"]) in sprites for it in members) \
+        # Up to date only if every member already points at this group's files: an item whose
+        # catalogue entry changed group (e.g. a decoration that now connects as a fence) keeps a
+        # stale entry otherwise, while the group itself is cached.
+        own = {f"items/{fk}.png", f"items/{fk}__m00.png"}
+        if not a.force and cache.get(fk) == fpk \
+                and all(sprites.get(it.get("art", it["id"]), {}).get("file") in own for it in members) \
                 and (out / sprites[members[0].get("art", members[0]["id"])]["file"]).exists():
             continue
         todo.append((fk, rep, members, fpk))

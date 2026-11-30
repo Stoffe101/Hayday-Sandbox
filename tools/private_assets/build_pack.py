@@ -94,6 +94,9 @@ import time
 import unicodedata
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import texts_lang  # noqa: E402  (localization columns by language name)
+
 try:
 	import numpy as np
 	from PIL import Image, ImageDraw, ImageOps
@@ -430,6 +433,7 @@ def load_catalog() -> tuple[list[dict], dict]:
 				"art_key": it.get("art", it["id"]), "aliases": list(it.get("aliases", [])),
 				"connect_style": conn.get("style", ""), "connect_group": conn.get("group", ""),
 				"layer": it.get("layer", "object"), "season": it.get("season", ""), "file": f.name,
+				"name_status": it.get("name_status", ""),
 			})
 	cats = read_json(REPO_ROOT / "data" / "items" / "categories.json", {}).get("categories", [])
 	return items, {c["id"]: c for c in cats}
@@ -540,14 +544,13 @@ def load_game_data(root: Path) -> dict:
 		if not data_dir.is_dir():
 			continue
 		texts_en, texts_ru = {}, {}
-		for name, target in (("texts.csv", texts_en), ("texts_patch.csv", texts_en), ("ru.csv", texts_ru)):
+		# Columns by LANGUAGE NAME, never by position (texts_lang.py): a reordered or
+		# extra-language table never yields Russian where English is wanted.
+		for name, target, lang in (("texts.csv", texts_en, "EN"), ("texts_patch.csv", texts_en, "EN"), ("ru.csv", texts_ru, "RU")):
 			for d in (loc_dir, data_dir):
 				p = d / name
 				if p.exists():
-					with open(p, encoding="utf-8", errors="replace") as f:
-						for row in csv.reader(f):
-							if len(row) >= 2 and row[0].startswith("TID_") and row[1]:
-								target[row[0]] = row[1].replace("<TODO:>", "").strip()
+					target.update(texts_lang.read_texts(p, lang))
 					break
 		tables = {}
 		for p in sorted(data_dir.glob("*.csv")):
@@ -949,17 +952,20 @@ def match_game_objects(objs: list[dict], cat: CatalogIndex, extra: dict | None =
 	for it in cat.items:
 		if it["id"] in links or it["category"] == "planning":
 			continue
-		k = norm_key(tokens_of(it["name"]))
+		# the display name and its aliases: an item renamed to English keeps finding the client
+		# row its Russian (alias) name matched before
+		names = [norm_key(tokens_of(n)) for n in [it["name"]] + list(it.get("aliases") or [])]
 		scored = []
 		for pk, o in pend_keys:
 			allowed = TABLE_CATS.get(o["table"])
 			if allowed is not None and it["category"] not in allowed:
 				continue
-			if abs(len(pk) - len(k)) > max(5, len(k) * 0.4):
-				continue
-			s = max(ratio(k, pk), token_sort_ratio(k, pk))
-			if s >= 82:
-				scored.append((s, o))
+			best = 0.0
+			for k in names:
+				if k and abs(len(pk) - len(k)) <= max(5, len(k) * 0.4):
+					best = max(best, ratio(k, pk), token_sort_ratio(k, pk))
+			if best >= 82:
+				scored.append((best, o))
 		if not scored:
 			continue
 		scored.sort(key=lambda x: -x[0])
@@ -2450,6 +2456,28 @@ class Builder:
 		W, H = gfp
 		return layers, (scale * (W - H) * SC_TILE_HALF_W / 2, scale * (W + H) * SC_TILE_HALF_H / 2)
 
+	def official_names(self) -> dict:
+		"""{id: {name, name_status: "game_text", name_evidence}} for catalogue items whose public display name is not
+		an official English name (name_status "unofficial_translation", or not English at all): the EN text of the
+		client record their art is matched to (exact / high confidence only). Never another language: a record
+		without English text is left out, and the catalogue keeps its English translation."""
+		out = {}
+		for iid, it in self.cat.by_id.items():
+			if it.get("name_status") != "unofficial_translation" and texts_lang.is_english(it.get("name", "")):
+				continue
+			L = (getattr(self, "links", None) or {}).get(iid)
+			if not L or L.get("confidence") not in ("exact", "high"):
+				continue
+			o = L["primary"]
+			en = (o.get("en") or "").strip()
+			if not texts_lang.is_english(en):
+				continue
+			out[iid] = {"name": en, "name_status": "game_text",
+				"name_evidence": f"assets/data/{o['table']}.csv Name={o['name']} TID text, EN column (build {self.game_version})"}
+		if out:
+			log(f"official names: {len(out)} catalogue items get their English game text (were translations)")
+		return out
+
 	def _connection_plan(self, it: dict, s: dict, mirror: bool) -> dict:
 		"""mask -> (source key, piece name). Fences: own SE/SW bits pick pole/right/below/corner."""
 		go = s.get("game_object")
@@ -2771,13 +2799,20 @@ class Builder:
 			sums.append(f"{f}:{sha256_file(dst)}")
 		sums += self._landmark_layers(pd, lm, read_json(pd / "world" / "world.json", {}) or {})
 		sprites.update(lm)
-		if (wd / "catalog_overrides.json").exists() or self.additions:
+		names = self.official_names()
+		if (wd / "catalog_overrides.json").exists() or self.additions or names:
 			cov = read_json(wd / "catalog_overrides.json", None) if (wd / "catalog_overrides.json").exists() else None
 			if not isinstance(cov, dict):
 				cov = {"format": "hayday-sandbox-catalog-overrides", "version": 1, "items": {}}
+			if names:
+				# Official English names (the user's own client texts) for catalogue items whose
+				# public name is only a translation: the app shows these while the pack is installed.
+				for iid, rec in names.items():
+					cov.setdefault("items", {}).setdefault(iid, {}).update(rec)
 			if self.additions:
 				# Client-only items: the app adds them to the catalogue while this pack is installed.
 				cov["additions"] = self.additions
+			if self.additions or names:
 				write_json(pd / "catalog_overrides.json", cov)
 			else:
 				shutil.copy2(wd / "catalog_overrides.json", pd / "catalog_overrides.json")

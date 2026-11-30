@@ -18,7 +18,15 @@ const SCOPES := ["main_farm", "fishing_lake"]
 const SCOPE_NAMES := {"main_farm": "the main farm", "fishing_lake": "the Fishing Lake"}
 
 var id: String = ""
+## The display name: always English (docs/ITEM_DATABASE.md "Names"). Ids never change with it.
 var name: String = ""
+## "" = researched English name; "unofficial_translation" = translated from a
+## non-English research name; "game_text" = official English text from the
+## user's own client files (a private pack's catalogue overrides).
+var name_status: String = ""
+## Public name and status, kept while a pack's catalogue overrides rename the item.
+var public_name: String = ""
+var public_name_status: String = ""
 var category: String = "decoration"
 var tags: PackedStringArray = PackedStringArray()
 var footprint: Vector2i = Vector2i.ONE
@@ -65,6 +73,18 @@ var aliases: PackedStringArray = PackedStringArray()
 var source_file: String = ""
 ## Lower-cased text used for catalogue search.
 var search_text: String = ""
+
+
+static func is_english_name(s: String) -> bool:
+	## A usable English display name: not empty, no Cyrillic, not a raw text key (TID_…).
+	var t := s.strip_edges()
+	if t.is_empty() or t.begins_with("TID_"):
+		return false
+	for i in t.length():
+		var c := t.unicode_at(i)
+		if c >= 0x0400 and c <= 0x052F:
+			return false
+	return true
 
 
 static func from_dict(d: Dictionary, errors: Array) -> ItemDef:
@@ -143,15 +163,20 @@ static func from_dict(d: Dictionary, errors: Array) -> ItemDef:
 		if v is Dictionary and v.has("id"):
 			it.variants.append({"id": str(v["id"]), "name": str(v.get("name", v["id"]))})
 	it.aliases = PackedStringArray(_as_array(d.get("aliases", [])))
+	it.name_status = str(d.get("name_status", ""))
 	it.public_footprint = it.footprint
 	it.public_footprint_status = it.footprint_status
 	it.public_unlock_level = it.unlock_level
+	it.public_name = it.name
+	it.public_name_status = it.name_status
 	it.rebuild_search_text()
 	return it
 
 
 func rebuild_search_text() -> void:
-	search_text = (" ".join([name, id.replace("_", " "), category, " ".join(tags), season])).to_lower()
+	# The public name too (when a pack renamed the item) and the aliases, so every name finds it.
+	var alt := public_name if public_name != name else ""
+	search_text = (" ".join([name, alt, id.replace("_", " "), category, " ".join(tags), season, " ".join(aliases)])).to_lower()
 
 
 func size_for(flipped: bool) -> Vector2i:
@@ -237,6 +262,7 @@ func to_dict() -> Dictionary:
 	if not notes.is_empty(): d["notes"] = notes
 	if not variants.is_empty(): d["variants"] = variants.duplicate(true)
 	if not aliases.is_empty(): d["aliases"] = Array(aliases)
+	if not name_status.is_empty(): d["name_status"] = name_status
 	if not landmarks.is_empty():
 		d["landmark"] = landmark
 		if landmarks.size() > 1:

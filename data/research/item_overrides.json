@@ -1,5 +1,5 @@
 {
- "about": "Hand-maintained corrections applied by tools/catalog/build_catalog.py on top of items_research.json. 'provisional_footprint' values are PLANNING PLACEHOLDERS chosen by the editor team, not facts; such items stay flagged footprint_status=unknown in the app until a real source is recorded here with 'footprint' + 'footprint_status'. 'landmark'/'landmarks' mark catalogue entries that duplicate a fixed world landmark (drawn by the map; never placeable, hidden from the palette, kept so old layouts migrate); 'scope' marks items that exist outside the main farm (e.g. 'fishing_lake'; reference only).",
+ "about": "Hand-maintained corrections applied by tools/catalog/build_catalog.py on top of items_research.json. 'provisional_footprint' values are PLANNING PLACEHOLDERS chosen by the editor team, not facts; such items stay flagged footprint_status=unknown in the app until a real source is recorded here with 'footprint' + 'footprint_status'. 'landmark'/'landmarks' mark catalogue entries that duplicate a fixed world landmark (drawn by the map; never placeable, hidden from the palette, kept so old layouts migrate); 'scope' marks items that exist outside the main farm (e.g. 'fishing_lake'; reference only). 'name' replaces the research name for display (the id never changes: set 'id' to pin it); 'name_status' 'unofficial_translation' marks an English name translated from a non-English research name (the official name comes from the private pack when installed). 'connect' / 'layer' / 'flippable' with a '*_evidence' note record game behaviour the research table missed.",
  "items": {
   "Field": {
    "footprint": [
@@ -24,14 +24,18 @@
     4,
     4
    ],
-   "note": "Footprint not stated by any consulted source; provisional planning size."
+   "note": "Footprint not stated by any consulted source; provisional planning size.",
+   "flippable": true,
+   "flippable_evidence": "Rotatable in Hay Day (in-game rotate button, user-confirmed 2026-11-30); the game mirrors the sprite. Square footprint: rotation keeps the tiles."
   },
   "Silo": {
    "provisional_footprint": [
     3,
     3
    ],
-   "note": "Footprint not stated by any consulted source; provisional planning size."
+   "note": "Footprint not stated by any consulted source; provisional planning size.",
+   "flippable": true,
+   "flippable_evidence": "Rotatable in Hay Day (in-game rotate button, user-confirmed 2026-11-30); the game mirrors the sprite. Square footprint: rotation keeps the tiles."
   },
   "Truck and order board": {
    "provisional_footprint": [
@@ -269,6 +273,311 @@
   "Slat fence": {
    "category": "fence",
    "note": "Category corrected from path to fence (W5): the RU name 'Doshchataya ograda' means plank fence, its art is a fence set (pole / straight / corner pieces), and the client's own tables list it with the fences (private check of the user's client files; strong). The community list had it under paths."
+  },
+  "Minigolf practice track": {
+   "connect": {
+    "group": "minigolf_practice_track",
+    "style": "path"
+   },
+   "flippable": false,
+   "layer": "ground",
+   "connect_evidence": "Neighbour-dependent piece (16 shapes) like Ditch and the paths; not rotatable, flat on the ground."
+  },
+  "Сарай для снегоходов": {
+   "id": "item",
+   "name": "Snowmobile Shed",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Сарай для снегоходов"
+   ]
+  },
+  "Райская птица": {
+   "id": "item_decoration",
+   "name": "Bird of Paradise",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Райская птица"
+   ]
+  },
+  "Пруд-каскад": {
+   "id": "item_decoration_10",
+   "name": "Cascade Pond",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Пруд-каскад"
+   ]
+  },
+  "Песни под банджо": {
+   "id": "item_decoration_11",
+   "name": "Banjo Songs",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Песни под банджо"
+   ]
+  },
+  "Ковбойский гольф": {
+   "id": "item_decoration_12",
+   "name": "Cowboy Golf",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Ковбойский гольф"
+   ]
+  },
+  "Игровая зона для котят": {
+   "id": "item_decoration_13",
+   "name": "Kitten Play Area",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Игровая зона для котят"
+   ]
+  },
+  "Сажанец зимнего клёна": {
+   "id": "item_decoration_14",
+   "name": "Winter Maple Sapling",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Сажанец зимнего клёна"
+   ]
+  },
+  "Большой зимний клён": {
+   "id": "item_decoration_15",
+   "name": "Large Winter Maple",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Большой зимний клён"
+   ]
+  },
+  "Селфи-друзья": {
+   "id": "item_decoration_16",
+   "name": "Selfie Friends",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Селфи-друзья"
+   ]
+  },
+  "Корона из цветов (украшение)": {
+   "id": "item_decoration_17",
+   "name": "Flower Crown (decoration)",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Корона из цветов (украшение)"
+   ]
+  },
+  "Сиденья из тюков сена": {
+   "id": "item_decoration_18",
+   "name": "Hay Bale Seats",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Сиденья из тюков сена"
+   ]
+  },
+  "Кнопка подолнухов": {
+   "id": "item_decoration_19",
+   "name": "Sunflower Button",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Кнопка подолнухов"
+   ]
+  },
+  "Осенний мост": {
+   "id": "item_decoration_2",
+   "name": "Autumn Bridge",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Осенний мост"
+   ]
+  },
+  "Рынок морепродукирв": {
+   "id": "item_decoration_20",
+   "name": "Seafood Market",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Рынок морепродукирв"
+   ]
+  },
+  "Балансирующие камни": {
+   "id": "item_decoration_21",
+   "name": "Balancing Stones",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Балансирующие камни"
+   ]
+  },
+  "Грот светлячков": {
+   "id": "item_decoration_22",
+   "name": "Firefly Grotto",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Грот светлячков"
+   ]
+  },
+  "Камни-лягушки": {
+   "id": "item_decoration_23",
+   "name": "Frog Stones",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Камни-лягушки"
+   ]
+  },
+  "Подвесной мост": {
+   "id": "item_decoration_24",
+   "name": "Suspension Bridge",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Подвесной мост"
+   ]
+  },
+  "Осенние полевые цветы": {
+   "id": "item_decoration_25",
+   "name": "Autumn Wildflowers",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Осенние полевые цветы"
+   ]
+  },
+  "Сонный чих": {
+   "id": "item_decoration_26",
+   "name": "Sleepy Sneeze",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Сонный чих"
+   ]
+  },
+  "Каскадный водопад": {
+   "id": "item_decoration_27",
+   "name": "Cascading Waterfall",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Каскадный водопад"
+   ]
+  },
+  "Ежиные качели": {
+   "id": "item_decoration_28",
+   "name": "Hedgehog Swing",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Ежиные качели"
+   ]
+  },
+  "Дорожка с листьями": {
+   "id": "item_decoration_29",
+   "name": "Leafy Path",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Дорожка с листьями"
+   ],
+   "connect": {
+    "group": "item_decoration_29",
+    "style": "path"
+   },
+   "flippable": false,
+   "layer": "ground",
+   "connect_evidence": "Neighbour-dependent piece (16 shapes) like Ditch and the paths; not rotatable, flat on the ground."
+  },
+  "Игра в крокет": {
+   "id": "item_decoration_3",
+   "name": "Croquet Game",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Игра в крокет"
+   ]
+  },
+  "Осенняя игровая площадка": {
+   "id": "item_decoration_30",
+   "name": "Autumn Playground",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Осенняя игровая площадка"
+   ]
+  },
+  "Каменный лис": {
+   "id": "item_decoration_31",
+   "name": "Stone Fox",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Каменный лис"
+   ]
+  },
+  "Ежиная купальня": {
+   "id": "item_decoration_32",
+   "name": "Hedgehog Bath",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Ежиная купальня"
+   ]
+  },
+  "Ежиная избушка": {
+   "id": "item_decoration_4",
+   "name": "Hedgehog Hut",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Ежиная избушка"
+   ]
+  },
+  "Местный мёд": {
+   "id": "item_decoration_5",
+   "name": "Local Honey",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Местный мёд"
+   ]
+  },
+  "Повозка с бочками": {
+   "id": "item_decoration_6",
+   "name": "Barrel Wagon",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Повозка с бочками"
+   ]
+  },
+  "Бревенчатый курорт": {
+   "id": "item_decoration_7",
+   "name": "Log Resort",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Бревенчатый курорт"
+   ]
+  },
+  "Круглый манеж": {
+   "id": "item_decoration_8",
+   "name": "Round Arena",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Круглый манеж"
+   ]
+  },
+  "Весенний пикник": {
+   "id": "item_decoration_9",
+   "name": "Spring Picnic",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Весенний пикник"
+   ]
+  },
+  "Яблочная ограда": {
+   "id": "item_fence",
+   "name": "Apple Fence",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Яблочная ограда"
+   ]
+  },
+  "Праздничная ограда": {
+   "id": "item_fence_2",
+   "name": "Festive Fence",
+   "name_status": "unofficial_translation",
+   "aliases": [
+    "Праздничная ограда"
+   ]
+  },
+  "Card game fence": {
+   "id": "card_game_fence",
+   "category": "fence",
+   "connect": {
+    "group": "card_game_fence",
+    "style": "fence"
+   },
+   "connect_evidence": "A connecting fence in the game: the user's own client ships it like every other fence (pole, straight and corner segments) in the paths-and-fences set. Research listed it as a plain decoration, so it never joined its neighbours (found by tools/ci/check_catalog.py, 2026-11-30)."
   }
  },
  "extra_items": [

@@ -103,6 +103,17 @@ func add_item(it: ItemDef) -> void:
 
 
 func finalize() -> void:
+	# Display names are always English: a name that isn't (Cyrillic, empty, a raw
+	# text key) is replaced by an English fallback from the id and reported, so no
+	# data source can ever put a non-English name on screen.
+	for it: ItemDef in items.values():
+		if not ItemDef.is_english_name(it.name):
+			warnings.append("%s: display name '%s' is not English; shown as '%s'" % [it.id, it.name, english_fallback(it.id)])
+			it.name = english_fallback(it.id)
+			it.name_status = "id_fallback"
+			it.public_name = it.name
+			it.public_name_status = it.name_status
+			it.rebuild_search_text()
 	# Stable display order: category order, then name.
 	_sort_ordered()
 	aliases.clear()
@@ -114,6 +125,12 @@ func finalize() -> void:
 				errors.append("alias '%s' of %s collides with an item id" % [a, it.id])
 			else:
 				aliases[a] = it.id
+
+
+static func english_fallback(id: String) -> String:
+	## "item_decoration_12" -> "Item decoration 12": English text, never a foreign name.
+	var t := id.replace("_", " ").strip_edges()
+	return t.left(1).to_upper() + t.substr(1) if not t.is_empty() else "Unnamed item"
 
 
 func get_item(id: String) -> ItemDef:
@@ -261,7 +278,7 @@ func apply_overrides(data: Variant, pack_id: String) -> Dictionary:
 	## revert_overrides(). An addition never replaces a catalogue item or alias.
 	revert_overrides()
 	var rep := {"pack_id": pack_id, "applied": 0, "records": [], "footprint_changed": [], "unknown": [],
-		"invalid": [], "hash": "", "added": []}
+		"invalid": [], "hash": "", "added": [], "renamed": [], "named": []}
 	if not data is Dictionary:
 		rep["invalid"].append("catalogue overrides: not a JSON object")
 		return rep
@@ -300,6 +317,20 @@ func apply_overrides(data: Variant, pack_id: String) -> Dictionary:
 		var new_level := it.unlock_level
 		var touched := false
 		var bad := ""
+		# Official English name from the user's own client files (never another language).
+		if e.has("name") and e["name"] != null:
+			var nm := str(e["name"]).strip_edges()
+			if ItemDef.is_english_name(nm):
+				# Same text as the catalogue's (translated) name: no rename, but the name is
+				# now confirmed by the game's own text.
+				it.name_status = str(e.get("name_status", "game_text"))
+				rep["named"].append(key)
+				if nm != it.name:
+					it.name = nm
+					it.rebuild_search_text()
+					rep["renamed"].append(key)
+			else:
+				rep["invalid"].append("%s: name '%s' is not English; the catalogue name '%s' is kept" % [key, nm, it.name])
 		if e.has("footprint") and e["footprint"] != null:
 			var fp: Variant = e["footprint"]
 			if fp is Array and (fp as Array).size() == 2 and _is_pos_int(fp[0]) and _is_pos_int(fp[1]):
@@ -340,7 +371,9 @@ func apply_overrides(data: Variant, pack_id: String) -> Dictionary:
 		if new_fp != old:
 			rep["footprint_changed"].append({"id": it.id, "old": old, "new": new_fp, "axis_swap": rec["axis_swap"]})
 		rep["applied"] += 1
-	overrides_pack = pack_id if int(rep["applied"]) > 0 or not (rep["added"] as Array).is_empty() else ""
+	if not (rep["renamed"] as Array).is_empty():
+		_sort_ordered()
+	overrides_pack = pack_id if int(rep["applied"]) > 0 or not (rep["added"] as Array).is_empty() or not (rep["named"] as Array).is_empty() else ""
 	overrides_report = rep
 	return rep
 
@@ -369,6 +402,11 @@ func _apply_additions(adds: Dictionary, pack_id: String, rep: Dictionary) -> voi
 		if not category_index.is_empty() and not category_index.has(it.category):
 			rep["invalid"].append("addition %s: unknown category '%s'" % [key, it.category])
 			continue
+		if not ItemDef.is_english_name(it.name):
+			rep["invalid"].append("addition %s: name '%s' is not English; shown as '%s'" % [key, it.name, english_fallback(key)])
+			it.name = english_fallback(key)
+			it.name_status = "id_fallback"
+			it.rebuild_search_text()
 		it.added_by_pack = pack_id
 		it.source_file = "pack:%s" % pack_id
 		items[key] = it
@@ -409,6 +447,16 @@ func revert_overrides() -> int:
 		items.erase(it.id)
 		ordered.erase(it)
 		n += 1
+	var renamed := false
+	for it: ItemDef in items.values():
+		if it.name != it.public_name or it.name_status != it.public_name_status:
+			it.name = it.public_name
+			it.name_status = it.public_name_status
+			it.rebuild_search_text()
+			renamed = true
+			n += 1
+	if renamed:
+		_sort_ordered()
 	for it: ItemDef in items.values():
 		if it.footprint_source.is_empty():
 			continue

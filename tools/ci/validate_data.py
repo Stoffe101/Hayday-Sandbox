@@ -24,6 +24,7 @@ Exit status 1 on any error. Usage: python3 tools/ci/validate_data.py
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -111,6 +112,13 @@ def check_items() -> dict:
             conn = it.get("connect")
             if conn and conn.get("style") not in ("fence", "path"):
                 err(f"{iid}: bad connect style {conn}")
+            # Display names are English only (docs/ITEM_DATABASE.md "Names"): no Cyrillic,
+            # not empty, not a raw client text key. Other languages may stay as aliases.
+            nm = str(it.get("name") or "").strip()
+            if not nm or nm.startswith("TID_") or re.search("[\u0400-\u052f]", nm):
+                err(f"{iid}: display name {nm!r} is not English (put the research name in 'aliases' and an English name in item_overrides.json)")
+            if it.get("name_status") not in (None, "unofficial_translation"):
+                err(f"{iid}: unknown name_status {it.get('name_status')!r}")
             for a in it.get("aliases", []):
                 if a in aliases:
                     err(f"alias {a} used twice")

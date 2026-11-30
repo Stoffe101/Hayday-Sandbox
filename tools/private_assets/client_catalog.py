@@ -59,6 +59,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools" / "catalog"))
 from build_catalog import slug, subcategory  # noqa: E402  (the public catalogue's own naming rules)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import texts_lang  # noqa: E402  (localization columns by language name)
 
 DEFAULT_ROOT = Path(os.environ.get("HAYDAY_PRIVATE_ASSETS", "/root/hayday-sandbox-private-assets"))
 FORMAT = "hayday-sandbox-client-additions"
@@ -108,16 +110,8 @@ def read_table(path: Path) -> dict[str, dict]:
 
 
 def read_texts(path: Path) -> dict[str, str]:
-	out: dict[str, str] = {}
-	if not path.is_file():
-		return out
-	with path.open(encoding="utf-8", newline="") as f:
-		rows = list(csv.reader(f))
-	en = rows[0].index("EN") if rows and "EN" in rows[0] else -1
-	for row in rows[1:]:
-		if en >= 0 and len(row) > en and row[0].startswith("TID_") and row[en].strip():
-			out[row[0]] = row[en].strip()
-	return out
+	"""TID -> English text (the EN column by name: texts_lang.read_texts)."""
+	return texts_lang.read_texts(path, "EN")
 
 
 def load_catalogue() -> tuple[dict, dict]:

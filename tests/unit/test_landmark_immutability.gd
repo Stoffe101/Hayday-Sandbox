@@ -349,11 +349,21 @@ func test_obstacles_can_be_removed_but_not_moved_or_rotated() -> void:
 	s.flip_selection()
 	assert_false(o.flipped)
 	assert_eq(str(msgs.back()[0]), EditorSession.OBSTACLE_ROTATE_TEXT)
-	# Mixed selection: the movable object moves, the obstacle stays.
+	# Mixed selection: a move is all or nothing (2026-11-30: the user asked for no
+	# unexpected partial moves), so neither moves and the refusal says why …
 	var lamp := _uid_of("t_lamp")
+	var lamp_at := layout.get_obj(lamp).origin
 	s.select([stump, lamp])
 	assert_eq(s.editable_selection(), [lamp])
+	assert_false(s.nudge(Vector2i(1, 0)), "a selection holding an obstacle does not move in part")
+	assert_eq(o.origin, at)
+	assert_eq(layout.get_obj(lamp).origin, lamp_at, "…the movable object stays too")
+	assert_true(str(msgs.back()[0]).begins_with("Nothing moved"), "…and the message explains it (%s)" % str(msgs.back()[0]))
+	# … and moving just the rest is an explicit step: leave the obstacle out, then move.
+	assert_eq(s.deselect_unmovable(), 1)
+	assert_eq(s.selection, [lamp])
 	assert_true(s.nudge(Vector2i(1, 0)))
+	assert_eq(layout.get_obj(lamp).origin, lamp_at + Vector2i(1, 0))
 	assert_eq(o.origin, at)
 	s.select([stump])
 	s.delete_selection()

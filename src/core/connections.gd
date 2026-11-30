@@ -27,7 +27,17 @@ static func mask_for(layout: FarmLayout, db: ItemDatabase, o: PlacedObject) -> i
 
 
 static func _edge_connected(layout: FarmLayout, db: ItemDatabase, o: PlacedObject, group: String, bit: int) -> bool:
-	var r := o.rect()
+	for t in edge_tiles(o.rect(), bit):
+		var n := layout.object_at(t)
+		if n and n.uid != o.uid:
+			var nit := db.get_item(n.item_id)
+			if nit and nit.connect_group == group:
+				return true
+	return false
+
+
+static func edge_tiles(r: Rect2i, bit: int) -> Array[Vector2i]:
+	## The tiles just outside one edge of `r` (where a neighbour joins it).
 	var tiles: Array[Vector2i] = []
 	match bit:
 		NE:
@@ -38,13 +48,96 @@ static func _edge_connected(layout: FarmLayout, db: ItemDatabase, o: PlacedObjec
 			for y in range(r.position.y, r.end.y): tiles.append(Vector2i(r.position.x - 1, y))
 		SE:
 			for y in range(r.position.y, r.end.y): tiles.append(Vector2i(r.end.x, y))
-	for t in tiles:
-		var n := layout.object_at(t)
-		if n and n.uid != o.uid:
-			var nit := db.get_item(n.item_id)
-			if nit and nit.connect_group == group:
-				return true
-	return false
+	return tiles
+
+
+# --- previews (paste ghosts, dragged pieces) -------------------------------------
+# The shapes pieces WILL have, without touching the layout: `extra` maps tiles to
+# the connect group of pieces that are only drawn there (ghosts, dragged pieces at
+# their prospective spot); objects in `moving` count as gone from where they stand.
+
+static func preview_mask(layout: FarmLayout, db: ItemDatabase, group: String, r: Rect2i, self_uid: int,
+		moving: Dictionary, extra: Dictionary) -> int:
+	if group.is_empty():
+		return 0
+	var mask := 0
+	for bit in DIRS:
+		for t in edge_tiles(r, bit):
+			var g := ""
+			if extra.has(t):
+				g = extra[t]
+			else:
+				var n := layout.object_at(t)
+				if n and n.uid != self_uid and not moving.has(n.uid):
+					var nit := db.get_item(n.item_id)
+					if nit:
+						g = nit.connect_group
+			if g == group:
+				mask |= bit
+				break
+	return mask
+
+
+static func ghost_masks(layout: FarmLayout, db: ItemDatabase, ghosts: Array, moving: Dictionary = {}) -> void:
+	## Sets "mask" on every connecting ghost ({item, origin, flipped}): joined to the
+	## farm's pieces and to the other ghosts of the same paste / move.
+	var extra := {}
+	for g: Dictionary in ghosts:
+		var it: ItemDef = g.get("item")
+		if it != null and not it.connect_group.is_empty():
+			var r := Rect2i(g["origin"], it.size_for(bool(g.get("flipped", false))))
+			for y in range(r.position.y, r.end.y):
+				for x in range(r.position.x, r.end.x):
+					extra[Vector2i(x, y)] = it.connect_group
+	if extra.is_empty():
+		return
+	for g: Dictionary in ghosts:
+		var it: ItemDef = g.get("item")
+		if it != null and not it.connect_group.is_empty():
+			g["mask"] = preview_mask(layout, db, it.connect_group,
+				Rect2i(g["origin"], it.size_for(bool(g.get("flipped", false)))), 0, moving, extra)
+
+
+static func move_preview_masks(layout: FarmLayout, db: ItemDatabase, uids: Array, delta: Vector2i, base: Dictionary = {}) -> Dictionary:
+	## uid -> shape while `uids` are dragged by `delta`: the dragged pieces at their
+	## new spot and the pieces they would leave or join. {} if nothing connects.
+	## `base` (uid -> current shape of the dragged pieces): only shapes that differ
+	## from what is drawn now are returned (so nothing is redrawn needlessly).
+	var moving := {}
+	var extra := {}
+	var conn: Array = []
+	for u in uids:
+		moving[u] = true
+		var o := layout.get_obj(u)
+		var it := db.get_item(o.item_id) if o else null
+		if it == null or it.connect_group.is_empty():
+			continue
+		conn.append(o)
+		var r := Rect2i(o.origin + delta, o.size)
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				extra[Vector2i(x, y)] = it.connect_group
+	if conn.is_empty():
+		return {}
+	var out := {}
+	var rects: Array = []
+	for o: PlacedObject in conn:
+		var it := db.get_item(o.item_id)
+		var m := preview_mask(layout, db, it.connect_group, Rect2i(o.origin + delta, o.size), o.uid, moving, extra)
+		if not base.has(o.uid) or int(base[o.uid]) != m:
+			out[o.uid] = m
+		rects.append(o.rect())
+		rects.append(Rect2i(o.origin + delta, o.size))
+	for u in neighbours_of_rects(layout, rects):
+		if moving.has(u):
+			continue
+		var n := layout.get_obj(u)
+		var nit := db.get_item(n.item_id) if n else null
+		if nit and not nit.connect_group.is_empty():
+			var m := preview_mask(layout, db, nit.connect_group, n.rect(), u, moving, extra)
+			if m != mask_for(layout, db, n):
+				out[u] = m
+	return out
 
 
 static func neighbours_of_rects(layout: FarmLayout, rects: Array) -> Array:

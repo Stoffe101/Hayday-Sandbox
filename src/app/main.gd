@@ -1901,6 +1901,10 @@ func _on_inspector_action(a: String, arg: Variant) -> void:
 		"landmark_skin": s.set_landmark_skin(str(arg[0]), str(arg[1]))
 		"landmark_visible": s.set_landmark_visible(str(arg[0]), bool(arg[1]))
 		"landmark_focus": focus_landmark(str(arg))
+		"deselect_unmovable":
+			var n := s.deselect_unmovable()
+			if n > 0:
+				App.toast("Left %d locked / fixed object%s out of the selection" % [n, "" if n == 1 else "s"], "info")
 		"fit_world":
 			# Issues list: objects on the road / landmarks / water (explicit, one undo step).
 			var plan := s.world_fit_plan(s.conflicts().keys())

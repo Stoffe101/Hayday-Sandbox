@@ -259,6 +259,27 @@ godot --headless --path . --script res://tools/private_assets/import_client_pric
 without them. To see the farm's look in the budget of a private capture, add `--with-look` to the capture command
 (the capture driver otherwise resets the plan, including that toggle, before every scenario).
 
+### Official English names and the catalogue check
+
+`build_pack.py` reads the client's localization tables through `tools/private_assets/texts_lang.py`, which picks
+the language column **by its header** (`EN`), never by position, so a reordered table or one without English can't
+yield Russian text. For catalogue items whose public name is a translation (`name_status: unofficial_translation`)
+it writes the game's English text into `catalog_overrides.json` (`"name"`, `"name_status": "game_text"`,
+`"name_evidence"`); the app accepts English names only (docs/ITEM_DATABASE.md "Names"). The texts themselves never
+leave the private root and the pack.
+
+After a rebuild, check the pack against the catalogue and your client's connecting-piece tables (ids and counts
+only are printed):
+
+```bash
+python3 tools/ci/check_catalog.py --pack ~/.local/share/HaydaySandbox/asset_packs/hayday_original \
+  --client <root>/raw/apk_extracted/<build>/assets
+```
+
+The QA layout for connections, rotation, groups and locked objects:
+`godot --headless --path . --script res://tools/private_assets/make_test_layout.gd -- --fixpass`
+(`<root>/layouts/fixpass_qa.hdlayout`; open it with `--open=` in a private capture).
+
 ## For contributors and AI agents
 
 * Private art, private indexes (which may hold CDN URLs), processed sprites, pack zips and screenshots that show

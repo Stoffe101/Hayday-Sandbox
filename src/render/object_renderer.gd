@@ -78,6 +78,7 @@ var _ambient: int = Ambient.FULL
 var _anim_clock := 0.0             ## seconds; the single clock every animation reads
 var _anim: Dictionary = {}         ## id -> Vis of sprites that have an animation
 var _theme := ""                   ## world theme the object sprites were last drawn with
+var _mask_override := {}           ## uid -> connection shape drawn while pieces are dragged
 var _anim_stats := {"ticked": 0, "frame_updates": 0}
 var _add_mat: CanvasItemMaterial   ## shared additive material of the glow layers
 var _stats := {"last_flush": "none", "last_flush_ms": 0.0, "full": 0, "incremental": 0,
@@ -219,7 +220,43 @@ func _create(o: PlacedObject) -> void:
 func _connection_mask(o: PlacedObject, it: ItemDef) -> int:
 	if it == null or it.connect_group.is_empty():
 		return -1
+	if _mask_override.has(o.uid):
+		return _mask_override[o.uid]
 	return Connections.mask_for(layout, db, o)
+
+
+func set_preview_masks(masks: Dictionary) -> void:
+	## While pieces are dragged: draw these objects with these connection shapes
+	## (Connections.move_preview_masks); {} returns everything to its real shape.
+	var old := _mask_override
+	_mask_override = masks
+	for u in old:
+		if not masks.has(u) or masks[u] != old[u]:
+			_redraw_uid(u)
+	for u in masks:
+		if not old.has(u):
+			_redraw_uid(u)
+
+
+func preview_mask_of(uid: int) -> int:
+	## The preview shape drawn for `uid` while pieces are dragged (-1: none, the real one).
+	return _mask_override.get(uid, -1)
+
+
+func drawn_mask_of(uid: int) -> int:
+	## The connection shape `uid` is drawn with right now (-1: not a connecting piece).
+	if _mask_override.has(uid):
+		return _mask_override[uid]
+	var o := layout.get_obj(uid) if layout else null
+	var it := db.get_item(o.item_id) if o else null
+	return _connection_mask(o, it) if it else -1
+
+
+func _redraw_uid(u: int) -> void:
+	var v: Vis = _vis.get(u)
+	var o := layout.get_obj(u) if layout else null
+	if v != null and o != null:
+		_draw_vis(v, o, db.get_item(o.item_id))
 
 
 func _draw_vis(v: Vis, o: PlacedObject, it: ItemDef) -> void:
@@ -783,6 +820,8 @@ func clear_drag_preview() -> void:
 	for u in _preview.keys():
 		_set_preview(_vis.get(u), false, Vector2i.ZERO, Vector2.ZERO)
 	_preview.clear()
+	if not _mask_override.is_empty():
+		set_preview_masks({})
 
 
 func _set_preview(v: Vis, on: bool, d: Vector2i, off: Vector2) -> void:

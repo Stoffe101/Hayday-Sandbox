@@ -153,7 +153,17 @@ func _build_selection(s: EditorSession) -> void:
 		_body.add_child(UI.label("Selected area: %s · objects span %d × %d" % [area_txt, r.size.x, r.size.y], "Dim", true))
 	else:
 		_body.add_child(UI.label("Spans %d × %d tiles" % [r.size.x, r.size.y], "Dim"))
-	if s.selection_region != null:
+	var blockers := s.move_blockers()
+	if not blockers.is_empty():
+		# All or nothing: say why the selection won't move, and offer the explicit way out.
+		var wl := UI.label(s.move_block_text(blockers), "", true)
+		wl.add_theme_color_override("font_color", UiTheme.c("warn"))
+		_body.add_child(wl)
+		var lo := UI.button("Leave out %d locked / fixed" % blockers.size(), "lock", "Remove them from the selection (they stay where they are); the rest can then be moved", "Ghost")
+		lo.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		lo.pressed.connect(func(): action.emit("deselect_unmovable", null))
+		_body.add_child(lo)
+	elif s.selection_region != null:
 		_body.add_child(UI.label("Drag anywhere on the selected ground to move everything together.", "Faint", true))
 	_cost_card(s, objs, "")
 	_variant_picker(s, objs)
@@ -241,17 +251,22 @@ func _amount_row(caption: String, cost: Variant, item_id: String, exact: bool = 
 		for c: String in Currency.sorted_ids((cost as Dictionary).keys()):
 			row.add_child(BudgetWidget.big_chip(c, int(cost[c])))
 		if not exact:
-			row.add_child(_warn_label("+ unknown"))
+			var unk := _warn_label("+ unknown")
+			unk.autowrap_mode = TextServer.AUTOWRAP_OFF   # a chip in the flow row, never wrapped per letter
+			row.add_child(unk)
 	elif cost is Dictionary:
 		var free := item_id.is_empty() or App.prices.method(item_id) == PriceBook.METHOD_FREE
 		var l := UI.label("Free" if free else "Nothing to pay")
 		l.add_theme_font_size_override("font_size", 17)
 		row.add_child(l)
 	else:
+		# A sentence, not chips: straight in the column (a wrapping label inside the
+		# flow row got no width and wrapped after every letter).
 		var why := App.prices.method_text(item_id) if not item_id.is_empty() else "No known price"
 		var l2 := _warn_label(why)
 		l2.add_theme_font_size_override("font_size", 15)
-		row.add_child(l2)
+		box.add_child(l2)
+		return box
 	box.add_child(row)
 	return box
 

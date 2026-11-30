@@ -604,14 +604,62 @@ func delete_selection() -> void:
 	message.emit("Deleted %d object%s" % [uids.size(), "" if uids.size() == 1 else "s"], "info")
 
 
+func move_blockers() -> Array:
+	## Selected objects that can't move (locked, obstacles, landmark copies). A move
+	## of the selection is all or nothing: while this is not empty, nothing moves.
+	var out: Array = []
+	for o: PlacedObject in selected_objects():
+		if not can_move_object(o):
+			out.append(o.uid)
+	return out
+
+
+func move_block_text(blockers: Array) -> String:
+	## Why a selection can't move, with what to do ("" when nothing blocks).
+	if blockers.is_empty():
+		return ""
+	var locked := 0
+	var fixed := 0
+	for u in blockers:
+		var o := layout.get_obj(u)
+		if o != null and o.locked:
+			locked += 1
+		else:
+			fixed += 1
+	var parts: PackedStringArray = []
+	if locked > 0:
+		parts.append("%d locked" % locked)
+	if fixed > 0:
+		parts.append("%d that can't be moved in Hay Day" % fixed)
+	if selection.size() == blockers.size():
+		return move_refusal_message() if not move_refusal_message().is_empty() else "Locked objects can't be moved — unlock with L"
+	return "Nothing moved: the selection holds %s. Unlock them (L) or leave them out (inspector › Leave out) to move the rest." % " and ".join(parts)
+
+
+func deselect_unmovable() -> int:
+	## The explicit way to move "everything but the locked ones": drops the objects
+	## that can't move from the selection (they stay where they are). Returns how many.
+	var drop := move_blockers()
+	if drop.is_empty():
+		return 0
+	var keep := {}
+	for u in drop:
+		keep[u] = true
+	selection = selection.filter(func(u): return not keep.has(u))
+	_snap_region()
+	selection_changed.emit()
+	return drop.size()
+
+
 func nudge(delta: Vector2i) -> bool:
 	if _refuse_if_landmark("nudge"):
 		return false
-	var uids := movable_selection()
+	var blockers := move_blockers()
+	if not blockers.is_empty():
+		message.emit(move_block_text(blockers), "warn")
+		return false
+	var uids := selection.duplicate()
 	if uids.is_empty():
-		var why := move_refusal_message()
-		if not why.is_empty():
-			message.emit(why, "info")
 		return false
 	var r := PlacementRules.check_group_move(layout, map, uids, delta)
 	if not r.ok:

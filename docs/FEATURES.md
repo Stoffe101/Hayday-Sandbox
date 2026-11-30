@@ -16,6 +16,9 @@ Status: ✅ implemented & tested · 🟡 implemented, partially verified · ⬜ 
 
 ## Catalogue
 * ✅ 1,967 items, 17 categories, instant search (name/id/category/tags, relevance scoring), category chips
+* ✅ English names only: the public catalogue's own translations for the 35 items the wiki only names in Russian
+  (marked unofficial; the Russian names still find them in search), replaced by the game's own English text when
+  a private pack built from your client is installed (docs/ITEM_DATABASE.md "Names")
 * ✅ Favourites (right-click), recently placed, sort by relevance/name/level/size
 * ✅ Filters: fits my level, trusted sizes only, hide reference-only, only items with their own art
 * ✅ Thumbnail grid with progressive loading, detail card with size/level/price/status badges
@@ -36,6 +39,11 @@ Status: ✅ implemented & tested · 🟡 implemented, partially verified · ⬜ 
   destination, the selected ground travelling with it, and red tiles plus a reason where it can't land. It all
   moves or nothing does (an area with a locked object refuses and says why); one undo step, and undo / redo / arrow
   nudges carry the selected ground along.
+* ✅ **Every multi-object move is all or nothing** — dragged by any selected object (also one lying under another
+  object's art in a dense garden), by a group member, by the selected ground, or nudged with the arrow keys. A
+  selection holding a locked object or a fixed obstacle doesn't move at all: the blocker is outlined while the
+  button is held and the message says what to do. Moving just the rest is an explicit step: the inspector's
+  **Leave out N locked / fixed** deselects them, then the move works.
 * ✅ **Alt+drag selects the ground even under oversized art** (a plain click on that art still picks the object;
   Alt+click is still the eyedropper).
 * ✅ Shift/Ctrl+click add, double-click selects all of a type, select all; click again to select the object behind; right-click "Objects here"
@@ -43,10 +51,15 @@ Status: ✅ implemented & tested · 🟡 implemented, partially verified · ⬜ 
 * ✅ Layout tools: symmetry placement (3 mirror lines), repeat arrays, align, equal spacing, fence/path line and outline brushes, stamps (`.hdstamp`, export/import)
 * ✅ Place: click, paint strokes, Shift line, Ctrl/“Fill” rectangle, repeat placement; per-tile green/red/orange preview with reasons
 * ✅ Erase click/stroke, Shift-drag area clear; eyedropper (I / Alt+click)
-* ✅ Rotate (mirror, swaps W×H) only for items the game allows; rotating into a conflict is allowed and flagged (matches the game's Dec 2025 behaviour)
+* ✅ Rotate (mirror, swaps W×H) only for items the game allows — including the Barn and the Silo (square, so their
+  tiles stay put); rotating into a conflict is allowed and flagged (matches the game's Dec 2025 behaviour)
 * ✅ Copy / cut / paste stamp / duplicate; group / ungroup (clicking a member selects the group); lock / unlock
 * ✅ Planned (future) objects; editor-only reserved-space markers
-* ✅ Fences and paths auto-connect per item (16 shapes), graceful degradation for packs with fewer shapes
+* ✅ Fences and paths auto-connect per item (16 shapes), graceful degradation for packs with fewer shapes — also the
+  Ditch, Creek, Canal, Minigolf practice track, Leafy path and Card game fence. Shapes follow every edit (place,
+  paint, line, fill, move, remove, paste, duplicate, undo / redo, load, season, pack reload); the paste preview and
+  a dragged piece show the shape they will get, and the pieces they leave or join change with them (big drags of
+  over 120 objects keep the shapes they had until the drop).
 * ✅ Notes tool (N): click adds a note; drag adds a rectangular planning area (zones of older layouts became areas)
 * ✅ Command-based undo/redo, gesture = one step, nudges merge, bounded history, dirty tracking
 * ✅ Context menu, full keyboard shortcuts, F1 cheat-sheet

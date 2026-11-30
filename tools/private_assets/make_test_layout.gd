@@ -10,6 +10,10 @@ extends SceneTree
 ##     [-- --out=/root/hayday-sandbox-private-assets/layouts/real_art_test.hdlayout]
 ##   ... -- --gallery=production+animal_home   every item of these categories in rows
 ##   ... -- --items=barn+silo+...              these items in rows (QA galleries)
+##   ... -- --fixpass                          ditch / creek / canal / minigolf / leafy-path shapes,
+##                                             the card game fence, barn + rotated silo, a group,
+##                                             a locked object, a dense garden, oversized art
+##                                             (<private root>/layouts/fixpass_qa.hdlayout)
 ## Invalid placements are skipped and reported; the result has no conflicts.
 ##
 ## Layout schema v2, game tile frame (starting land at 0,0). The layout is built
@@ -30,7 +34,10 @@ func _initialize() -> void:
 	var out := ""
 	var gallery := ""
 	var items_arg := ""
+	var fixpass := false
 	for a in OS.get_cmdline_user_args():
+		if a == "--fixpass":
+			fixpass = true
 		if a.begins_with("--out="):
 			out = a.substr(6)
 		elif a.begins_with("--gallery="):
@@ -44,7 +51,9 @@ func _initialize() -> void:
 			quit(2)
 			return
 		var stem := "real_art_test"
-		if not gallery.is_empty():
+		if fixpass:
+			stem = "fixpass_qa"
+		elif not gallery.is_empty():
 			stem = "gallery_" + gallery.replace("+", "_")
 		elif not items_arg.is_empty():
 			stem = "gallery_items"
@@ -75,7 +84,9 @@ func _initialize() -> void:
 	if pj is Dictionary:
 		pack = pj.get("sprites", {})
 	print("pack sprites: %d" % pack.size())
-	if not gallery.is_empty() or not items_arg.is_empty():
+	if fixpass:
+		_fixpass()
+	elif not gallery.is_empty() or not items_arg.is_empty():
 		_gallery(Array(gallery.split("+", false)), Array(items_arg.split("+", false)))
 	else:
 		_build()
@@ -315,3 +326,64 @@ func _gallery(cats: Array, ids: Array) -> void:
 			row_h = maxi(row_h, fp.y)
 		if not placed:
 			skipped.append("%s (no room)" % it.id)
+
+
+func _shapes(id: String, o: Vector2i) -> void:
+	## One item in a cross, a T, a corner, an end pair and a piece on its own (16 x 5 tiles).
+	var c := o + Vector2i(2, 2)
+	for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(2, 0), Vector2i(-1, 0), Vector2i(-2, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(0, -1), Vector2i(0, -2)]:
+		P(id, c.x + d.x, c.y + d.y)
+	var t := o + Vector2i(8, 1)
+	for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(2, 0), Vector2i(-1, 0), Vector2i(-2, 0), Vector2i(0, 1), Vector2i(0, 2)]:
+		P(id, t.x + d.x, t.y + d.y)
+	var k := o + Vector2i(12, 1)
+	for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1)]:
+		P(id, k.x + d.x, k.y + d.y)
+	P(id, o.x + 12, o.y + 4)
+	P(id, o.x + 13, o.y + 4)
+	P(id, o.x + 15, o.y + 3)
+
+
+func _fixpass() -> void:
+	## QA layout for the game-accuracy pass (connections, rotation, groups, locked objects).
+	l = FarmLayout.new()
+	l.id = ""
+	l.name = "Fix pass QA (private)"
+	l.description = "Private QA layout: connecting pieces in every shape, barn + rotated silo, a group, a locked object, a dense garden, oversized art. Item ids only."
+	l.map_id = map.id
+	l.created = "2026-11-30T00:00:00Z"
+	l.modified = "2026-11-30T00:00:00Z"
+	l.tags = PackedStringArray(["private-qa"])
+	var plots: Array = []
+	for p in map.plots:
+		plots.append(p["id"])
+	l.set_unlocked(plots, false)
+	P("barn", 2, 2)
+	P("silo", 7, 2, {"flip": true})
+	var x0 := 33
+	var y := 1
+	for id in ["ditch", "creek", "venetian_canal", "minigolf_practice_track", "item_decoration_29"]:
+		_shapes(id, Vector2i(x0, y))
+		y += 6
+	# different kinds side by side never join
+	P("ditch", x0, y)
+	P("creek", x0 + 1, y)
+	P("ditch", x0 + 2, y)
+	# a connecting fence the catalogue used to treat as a plain decoration
+	ring("card_game_fence", Rect2i(x0 + 18, 1, 6, 5))
+	# a group of three benches and a locked bench
+	var gid := l.next_group
+	l.next_group += 1
+	l.groups[gid] = {"name": "QA group"}
+	for i in 3:
+		var b := P("park_bench", x0 + 18 + i * 2, 8)
+		if b:
+			b.group_id = gid
+	P("park_bench", x0 + 18, 11, {"locked": true})
+	# a dense garden: fruit trees whose art overlaps their neighbours
+	for yy in 3:
+		for xx in 6:
+			P("apple_tree" if (xx + yy) % 2 == 0 else "cherry_tree", x0 + 18 + xx, 13 + yy)
+	# oversized art
+	P("windmill", x0 + 26, 1)
+	P("lighthouse", x0 + 26, 8)

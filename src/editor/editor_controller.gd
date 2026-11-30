@@ -63,9 +63,14 @@ var _tile_count := 0           ## objects the current rectangle covers
 ## The press landed on the selected ground: a drag moves the whole selection
 ## (even from an empty tile, or one covered by another object's art).
 var _region_grab := false
+## The press hit a selected object under another (unselected) object's art: a drag
+## moves the selection; a plain click selects the top object, as usual.
+var _sel_under := false
 ## The canvas control (main.gd) whose cursor shape the hover sets.
 var cursor_control: Control
 var _move_uids: Array = []
+var _move_conn: Array = []        ## the dragged objects that join neighbours (fences, paths, ditches …)
+var _conn_base := {}              ## …their shapes when the drag started (uid -> mask)
 var _move_delta := Vector2i.ZERO
 var _paint_objs: Array = []
 var _paint_tiles: Dictionary = {}
@@ -410,6 +415,7 @@ func _update_place_ghost(t: Vector2i) -> void:
 			gs.append({"item": it, "origin": at + (c["offset"] as Vector2i), "flipped": c["flipped"], "variant": c["variant"]})
 			rects.append(Rect2i(at + (c["offset"] as Vector2i), c["size"]))
 			zones.append(session.layout.zone_items.has(str(c["item"])))
+		Connections.ghost_masks(session.layout, session.db, gs)   # a pasted line shows joined
 		overlay.ghosts = gs
 		overlay.water_zones = session.map.water_deco_zone_rects() if true in zones else []
 		overlay.ghost_result = PlacementRules.check_stamp(session.layout, session.map, rects, {}, zones)
@@ -491,6 +497,13 @@ func _left_press(e: InputEventMouseButton) -> void:
 				_gesture = "move"
 				return
 			var si := _selected_index(_press_stack)
+			_sel_under = false
+			if si > 0 and session.selection.size() > 1 and not (e.shift_pressed or e.ctrl_pressed):
+				# A selected object is under the pointer, below another object's art: the
+				# selection moves as a whole (dense gardens: trees overlap their neighbours).
+				_sel_under = true
+				_gesture = "move"
+				return
 			_press_repeat = si >= 0 and _press_stack.size() >= 2 and session.selection.size() <= 1 \
 				and not (e.shift_pressed or e.ctrl_pressed) and _is_repeat_click(w)
 			if _press_repeat:
@@ -578,19 +591,22 @@ func _start_drag() -> void:
 	if _gesture == "alt_ground":
 		_gesture = "tiles"
 		return
-	if _gesture == "move" and _region_grab:
-		var stay := session.selection.size() - session.editable_selection().size()
-		if stay > 0:
-			# An area moves as a whole or not at all: never leave objects behind.
+	if _gesture == "move" and session.selection.size() > 1:
+		# A selection moves as a whole or not at all: never leave objects behind.
+		var blockers := session.move_blockers()
+		if not blockers.is_empty():
 			_gesture = ""
-			fixed_refused.emit("%d object%s in the selected area can't move (locked or fixed) — unlock them (L) or Ctrl-drag over them to leave them out" % [stay, "" if stay == 1 else "s"], _press_pos)
+			_region_grab = false
+			overlay.blocker_uids = blockers   # outlined in red until the pointer moves on
+			overlay.refresh()
+			fixed_refused.emit(session.move_block_text(blockers), _press_pos)
 			return
 	match _gesture:
 		"landmark":
 			_refuse_fixed(_press_lm, "drag", _press_pos)
 			_gesture = "landmark_held"
 		"move":
-			_move_uids = session.editable_selection()
+			_move_uids = session.selection.duplicate() if session.selection.size() > 1 else session.editable_selection()
 			if _move_uids.is_empty():
 				_gesture = _ground_gesture_for(_tile_op) if session.selection.is_empty() else ""
 				if not session.selection.is_empty():
@@ -600,6 +616,14 @@ func _start_drag() -> void:
 					else:
 						fixed_refused.emit(why, _press_pos)   # obstacles: subtle hint near the cursor
 				return
+			_move_conn = []
+			_conn_base = {}
+			for u in _move_uids:
+				var mo := session.layout.get_obj(u)
+				var mit := session.db.get_item(mo.item_id) if mo else null
+				if mit and not mit.connect_group.is_empty():
+					_move_conn.append(u)
+					_conn_base[u] = Connections.mask_for(session.layout, session.db, mo)
 			_move_delta = Vector2i.ZERO
 			_drag_raw = Vector2i.ZERO
 			_drag_snap = false
@@ -642,23 +666,32 @@ func _update_move(screen: Vector2) -> void:
 			snapped = true
 	if _drag_live:
 		renderer.set_drag_preview(_move_uids, _move_delta)
+		# Pieces that join their neighbours (fences, paths, ditches …) show the shape
+		# they will have where they'd land, and the ones they leave or join too.
+		# Only the connecting pieces matter (others never join anything).
+		if not _move_conn.is_empty():
+			renderer.set_preview_masks(Connections.move_preview_masks(session.layout, session.db, _move_conn, _move_delta, _conn_base))
 		overlay.drag_delta = _move_delta
 		overlay.drag_result = res
 	else:
+		# Big selections (outlined ghosts): pieces keep the shape they had when the drag
+		# started (recomputing every shape per pointer event costs too much there); the
+		# drop gives the exact shapes.
 		var gs: Array = []
 		for u in _move_uids:
 			var o := session.layout.get_obj(u)
 			if o != null:
-				gs.append({"item": session.db.get_item(o.item_id), "origin": o.origin + _move_delta, "flipped": o.flipped, "variant": o.variant})
+				var g := {"item": session.db.get_item(o.item_id), "origin": o.origin + _move_delta, "flipped": o.flipped, "variant": o.variant}
+				if _conn_base.has(u):
+					g["mask"] = _conn_base[u]
+				gs.append(g)
 		overlay.ghosts = gs
 		overlay.ghost_result = res
 	_set_blockers(res)
 	overlay.move_active = true
 	overlay.move_delta = _move_delta
 	overlay.move_ok = res.ok
-	var stay := session.selection.size() - _move_uids.size()
-	overlay.cursor_text = "Move %d · Δ %d, %d%s%s" % [_move_uids.size(), _move_delta.x, _move_delta.y, " · snapped" if snapped else "",
-		(" · %d locked stay" % stay) if stay > 0 and not _region_grab else ""]
+	overlay.cursor_text = "Move %d · Δ %d, %d%s" % [_move_uids.size(), _move_delta.x, _move_delta.y, " · snapped" if snapped else ""]
 	if not res.ok:
 		overlay.cursor_text += " · can't drop here"
 	overlay.cursor_reasons = _result_reasons(res)
@@ -731,16 +764,19 @@ func _end(e: InputEventMouseButton) -> void:
 						session.execute(EditCommands.MoveObjects.new(_move_uids, _move_delta))
 					else:
 						session.message.emit("Can't drop here: " + r.message(session.layout, session.db, session.map), "warn")
-			elif _region_grab:
-				# A click on the selected ground: an object there is selected as usual;
-				# empty ground keeps the selection (nothing moves).
+			elif _region_grab or _sel_under:
+				# A click on the selected ground / a selected object under other art: the
+				# object on top is selected as usual; empty ground keeps the selection.
 				if not _press_stack.is_empty():
 					select_stack_entry(_press_stack[0])
 				_finish_click(e)
 			else:
 				_finish_click(e)
 			_region_grab = false
+			_sel_under = false
 			_move_uids = []
+			_move_conn = []
+			_conn_base = {}
 			overlay.ghosts = []
 			overlay.ghost_result = null
 		"alt_ground":
@@ -785,6 +821,7 @@ func _end(e: InputEventMouseButton) -> void:
 
 func _clear_tiles() -> void:
 	_region_grab = false
+	_sel_under = false
 	_tile_rect = Rect2i()
 	_tile_count = 0
 	if overlay:
@@ -802,6 +839,8 @@ func _cancel_gesture() -> void:
 	_press_lm = ""
 	_dragging = false
 	_move_uids = []
+	_move_conn = []
+	_conn_base = {}
 	_paint_objs = []
 	if overlay:
 		overlay.ghosts = []

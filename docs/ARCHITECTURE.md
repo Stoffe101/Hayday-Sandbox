@@ -26,7 +26,8 @@ src/
     layout_tools.gd        symmetry lines, repeat arrays, align, distribute, brush shapes, fit checks
     stamp_library.gd       reusable groups: user://stamps/*.hdstamp, import/export, generated thumbnails
     depth_sorter.gd        topological painter's order for rectangular footprints; incremental draw order
-    connections.gd         fence/path auto-connection masks (derived, never stored)
+    connections.gd         fence/path/ditch auto-connection masks (derived, never stored) + preview masks for
+                           paste ghosts and dragged pieces (move_preview_masks / ghost_masks)
     camera_math.gd         camera springs (centre + log-zoom), anchored zoom, inertia, rubber-band limits
     drag_math.gd           drag-delta hysteresis, nearest-valid search
     commands/              Command, CommandStack (bounded, merge window, dirty tracking, version counter),

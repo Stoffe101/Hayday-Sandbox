@@ -114,8 +114,17 @@ collected under [Pending a real screenshot](#pending-a-real-screenshot-and-how-t
 * **Tile selection is a rectangle per drag.** Irregular areas are built with Shift/Ctrl drags; there is no tile
   brush. A plain press on ground that an object's art covers picks that object (pixel-accurate picking); Alt+drag
   selects the ground there instead.
-* **An area move is all or nothing.** A selected area with a locked or fixed object refuses to move (it says so);
-  an object drag of a mixed selection still moves the unlocked objects and says how many stay.
+* **Every multi-object move is all or nothing** (area drag, object drag, group, arrow nudge): a selection with a
+  locked or fixed object refuses to move and says so. To move the rest, use the inspector's **Leave out N locked /
+  fixed** first. (Until 2026-11-30 an object drag or nudge of such a selection moved the unlocked part.)
+* **Connection previews of very big drags are approximate.** Dragging more than 120 objects draws outlined ghosts;
+  connecting pieces among them keep the shape they had when the drag started (recomputing every shape per pointer
+  event cost up to 7 ms at 2,000 pieces). The drop always computes the exact shapes; smaller drags preview them
+  exactly, including the pieces they leave or join.
+* **The "Russian names appear sometimes" report was not reproduced as an intermittent switch.** The app has no
+  translation layer and never reads the OS locale; the Russian names were 35 catalogue items that only had Russian
+  wiki names (now English, docs/ITEM_DATABASE.md "Names"), shown whenever those items were on screen — most likely
+  what looked like a switch. The pack tools now read the client's language columns by name, not position.
 * **Samples are fitted, not redrawn, on a private world.** Opening a sample there leaves out the fence / path
   pieces that would stand on the real road, driveway or landmarks (meadow showcase: 11 left out, 2 buildings
   moved; symmetrical estate: 29 left out; natural countryside: 3), so some rows and rings have gaps. A

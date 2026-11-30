@@ -15,6 +15,7 @@
 {
   "id": "bakery",                    // stable snake_case slug; never reuse or change (use aliases)
   "name": "Bakery",
+  "name_status": "",                 // "" | unofficial_translation | game_text | id_fallback (see Names)
   "category": "production",
   "footprint": [3, 3],               // W×H tiles, or null when unknown
   "footprint_status": "confirmed",   // confirmed | community | approximation | unverified | unknown | original
@@ -24,7 +25,8 @@
   "max_count": 1,                    // per farm; null = unlimited/unknown
   "flippable": true,                 // Hay Day "rotate" = mirror (swaps W×H)
   "movable": true, "placeable": true,// placeable=false → reference-only (fixed scenery)
-  "connect": {"group": "fence", "style": "fence"},           // auto-connecting items
+  "connect": {"group": "fence", "style": "fence"},           // auto-connecting items (fence: pole/segment art;
+                                                               // path: 16 flat shapes — paths, ditch, creek, canal …)
   "layer": "ground",                 // flat items (paths) draw beneath upright objects
   "season": "", "tags": [], "aliases": ["old_id"],
   "data_status": "community", "sources": ["https://…"], "notes": "…",
@@ -34,6 +36,26 @@
 
 `ItemDef.from_dict` validates and reports problems without crashing; `ItemDatabase` rejects duplicate ids, warns
 about unknown categories, and resolves aliases (`resolve_id`).
+
+## Names
+
+Display names are English, always; the language never depends on the computer's locale (the app has no
+translation layer) or on a table's column order. In order of preference:
+
+1. **The game's own English text** (`name_status: "game_text"`): from the user's client (`texts.csv`, column found
+   by its header `EN`, never by position — `tools/private_assets/texts_lang.py`), written into the private pack's
+   `catalog_overrides.json` by `build_pack.py` for items whose public name is a translation; applied by
+   `ItemDatabase.apply_overrides` (English only — anything else is refused and reported) and reverted when the pack
+   is removed. A game text equal to the translation simply confirms it.
+2. **The English wiki name** (no `name_status`).
+3. **An English translation made for this catalogue** (`name_status: "unofficial_translation"`), for the items the
+   consulted wikis name only in Russian; the Russian name stays an alias, so search still finds it.
+4. Last resort: `"Item decoration 12"`-style names from the id (`"id_fallback"`) — `ItemDatabase.finalize()`
+   never shows an empty name, a raw `TID_…` key or Cyrillic text.
+
+Ids never change with the name (`item_overrides.json` pins them with `"id"`), so saved layouts keep working, and
+names a user typed (layout names, notes, areas) are never touched. `tools/ci/validate_data.py` and
+`tools/ci/check_catalog.py` fail on a non-English display name.
 
 ## Confidence model
 

@@ -10,11 +10,12 @@ on 2026-11-09 at HEAD 8c93360 (logs in `artifacts\checks\docs\`) and were not re
 
 | Layer | Command (Linux form) | What it covers | Result |
 |---|---|---|---|
-| Static | `godot --headless --path . --script res://tools/ci/check_scripts.gd` | every `.gd` compiles | 178 scripts, 0 failed (selection-move pass) |
+| Static | `godot --headless --path . --script res://tools/ci/check_scripts.gd` | every `.gd` compiles | 179 scripts, 0 failed (game-accuracy pass) |
 | Samples | `godot --headless --path . --script res://tools/ci/check_samples.gd` | bundled samples and new-layout templates against the active world (public map, or private world data): objects on fixed ground before / after fitting | public: 0 everywhere; private world: 13 / 29 / 0 / 3 / 0 before, 0 after fitting; templates 0 |
-| Data | `python3 tools/ci/validate_data.py` | manifests, maps, asset pack refs, samples, price file (`data/prices/`), **licence guard** | 1,967 items, 0 errors, 0 warnings (end of W5) |
-| Unit | `godot --headless --path . --script res://tests/run_tests.gd [-- --filter=x --junit=out.xml]` | core logic, art-free fixtures | 543 tests / 16,403 assertions, 0 failed (selection-move pass) |
-| Integration | `godot --headless --path . -- --selftest` | the real app driven by synthetic input | 597 checks, 0 failed (selection-move pass, fresh data folder); 602 with the private pack (copied data folder) |
+| Data | `python3 tools/ci/validate_data.py` | manifests, maps, asset pack refs, samples, price file (`data/prices/`), **licence guard** | 1,967 items, 0 errors, 0 warnings (game-accuracy pass; also fails on a non-English display name) |
+| Catalogue | `python3 tools/ci/check_catalog.py [--pack <dir> [--client <client assets>]]` / `--self-test` | connections (research says "joins its neighbours", pack connection art, client fence / ditch tables) vs `connect`; rotation evidence; English names; pack name overrides. Errors vs warnings; ids and counts only in the output | public + placeholder pack: 0 errors, 0 warnings; self-test 8/8; private pack + client (local only): 0 / 0 |
+| Unit | `godot --headless --path . --script res://tests/run_tests.gd [-- --filter=x --junit=out.xml]` | core logic, art-free fixtures | 552 tests / 16,476 assertions, 0 failed (game-accuracy pass) |
+| Integration | `godot --headless --path . -- --selftest` | the real app driven by synthetic input | 711 checks, 0 failed (game-accuracy pass, fresh data folder); 718 with the private pack (copied data folder) |
 | Performance | `godot --headless --path . -- --selftest=perf` | synthetic farms 2k/5k/10k, densely packed real map, world layer, thumbnails | 7 checks, 0 failed (numbers below) † |
 | Planning perf | `godot --headless --path . --script res://tests/perf/perf_planning.gd [-- --sizes=2000,5000,10000 --reps=30]` | budget engine, scopes, phases, checklist, shopping list, guide + exports on 2k/5k/10k real-item farms | table of mean / p95 / max (numbers below) |
 | Budget perf | `godot --headless --path . --script res://tests/perf/perf_budget.gd [-- --sizes=... --reps=20]` | `BudgetEngine` alone: full recompute, incremental edits | not part of the runners; run by hand |
@@ -22,7 +23,7 @@ on 2026-11-09 at HEAD 8c93360 (logs in `artifacts\checks\docs\`) and were not re
 | Export check | `python3 tools/ci/check_export_contents.py --self-test` | PCK contents scanner | OK (end of W5) |
 | Coverage | `python3 tools/catalog/coverage_report.py` + `git diff --exit-code docs/CATALOG_COVERAGE.md` | report is current | OK (end of W5) |
 | Terrain pack | `godot --headless --path . --script res://tools/ci/check_terrain_pack.gd [-- <terrain.json>]` | a terrain pack manifest (no path: a generated synthetic pack) | `TERRAIN PACK OK` (end of W5) |
-| Exported build | `build/linux/HaydaySandbox.x86_64 --headless -- --selftest` | packaging of data/art/samples in an export | cloud box W5: 539 checks, 0 failed in 3 of 4 runs; the first crashed (segfault, KNOWN_ISSUES.md). Windows `.exe` exported and content-checked there, not executable (no Wine) |
+| Exported build | `build/linux/HaydaySandbox.x86_64 --headless -- --selftest` | packaging of data/art/samples in an export | cloud box, game-accuracy pass: 709 checks / 0 failed (fresh data folder), 716 / 0 with the private pack. Windows `.exe` exported and content-checked there, not executable (no Wine) |
 | Visual | `tools/ci/visual_tests.sh all` / `tools\ci\visual_tests.ps1 all` | 53 UI scenarios (12 of them planning; tile_drag, tile_select, budget_breakdown, area_drag and area_blocked added in the editor passes) + extras, real rendering | screenshots, inspected by eye (editor UX pass: the main scenarios at 5 resolution × scale configurations, public and private) |
 
 ## Running everything
@@ -139,7 +140,7 @@ Test counts per file are the `func test_*` functions at a511d0c (417 in total).
 | `test_plan_context` | 3 | the session owns and disposes its budget, `set_map` rebinds it, context view state and scope |
 | `test_planning_extras` | 10 | object layer groups / states / never touching the layout, readiness rows (ready, blocking, Realistic-only level, fixed landmarks), area → stamp, accuracy wording |
 
-## Integration self-test (`tests/integration/app_selftest.gd`, 597 checks after the selection-move pass)
+## Integration self-test (`tests/integration/app_selftest.gd`, 711 checks after the game-accuracy pass)
 
 Runs inside the real application (autoloads, UI, renderer, controller) and feeds synthetic mouse/keyboard events.
 Areas covered: catalogue/map/art/sample integrity; v1 and v2 layout migration (frame shift, landmarks moved to the
@@ -162,13 +163,22 @@ switches and UI rebuilds; object layers (hidden objects not pickable or box-sele
 and save data unchanged); compare tints and counts match `Baseline.diff`, turning it off clears them; area →
 stamp keeps relative positions without editing the layout; readiness is cached and updated by undo; the overview
 map appears only with room, repaints only edited tiles, round-trips coordinates and moves the camera on click.
+Game accuracy (`_fixpass_check`, `_connections_edit_check`, `_movement_groups_check`): ditch, creek, canal,
+minigolf track and leafy path connect (cross, T, corner, end, isolated — the renderer draws the shape the
+neighbours give), different kinds never join; shapes after a line drag, a single-piece drag (the live preview
+equals the result, including the pieces left or joined), paste and duplicate (their previews too), undo / redo,
+save / load and a season change; Barn and Silo rotate with R (renderer mirrored, save / load, undo / redo) and
+their inspector has no squeezed text; every display name is English and, with the private pack, every official
+name is applied; a drag where an unselected object's art is on top moves the selection; group members, two groups,
+Alt held, Select All drags and nudges are all or nothing; a locked object stops the whole move (outlined while
+held) until it is explicitly left out.
 
 The self-test passes when other packs are installed in the data folder, but the runners isolate it anyway.
 
 **Private pack** (cloud box only, never in CI; `docs/PRIVATE_ASSETS.md`). Run it against a *copied* data folder so
 your real layouts, settings and autosaves are never touched: make a temporary `XDG_DATA_HOME`, put
 `HaydaySandbox/asset_packs/<pack>` (a symlink is fine) and a copy of `private_data/` into it, then run the normal
-`-- --selftest` (544 checks at the end of W5). More modes for an installed original-art pack:
+`-- --selftest` (718 checks after the game-accuracy pass). More modes for an installed original-art pack:
 `--selftest=artcheck`, `--selftest=artflow`, and `--selftest=packcycle [--pack=<id>]` (default `hayday_original`):
 it places a pack-only item, **uninstalls the pack**, reloads and checks that the art, catalogue additions and
 corrections, world data, water-decoration zones and pack terrain revert while the open layout keeps every object
@@ -273,8 +283,12 @@ The overview map needs a free canvas of at least 700×420 logical px, so `plan_m
 it again. Extra scenarios (`export2x`, `export_objects`, `at_<x>_<y>_<zoom>`, `anim_perf`) are only for a real
 pack or an opened layout. More extras: `camera_perf` (animated flights + zoom-outs, every frame timed; run it alone
 for a cold start), `drag_perf` (pick-up, carry and drop timed at Ambient animation Off and Full), `ghost_art`
-(winter skin + mirror art in ghosts, prints `GHOST … same=`, FAIL on a mismatch) and `fence_junctions` (fence,
-hedge and cobblestone crosses and T junctions). Default configurations: 1920×1080 @100 %, 2560×1440 @125 %, 3440×1440 @100 %
+(winter skin + mirror art in ghosts, prints `GHOST … same=`, FAIL on a mismatch), `fence_junctions` (fence,
+hedge and cobblestone path in a cross, T, corner, end pair and alone) and `junctions_<id+id…>` (the same for
+any connecting items, prints the drawn shapes), `rot_<item id>_<0|1>` (the layout's first such object in its
+original or rotated orientation, prints `ROT`), `conndrag_<item id>` (a line of pieces dragged, shot with the button
+held: the preview shapes, prints `CONNDRAG`) and `search_<words>` (catalogue search). The private QA layout for
+these: `make_test_layout.gd -- --fixpass` (written to `<private root>/layouts/fixpass_qa.hdlayout`). Default configurations: 1920×1080 @100 %, 2560×1440 @125 %, 3440×1440 @100 %
 (ultrawide), 3840×2160 @200 %.
 
 Screenshots are inspected by eye for clipping, overlap, anchoring, depth order, scaling and readability. A

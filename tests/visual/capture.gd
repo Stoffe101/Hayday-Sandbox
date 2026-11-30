@@ -28,7 +28,8 @@ const ALL := ["overview", "place_valid", "place_invalid", "selection", "search",
 	"tile_drag", "tile_select", "budget_breakdown", "area_drag", "area_blocked"]
 ## Not part of "all": only meaningful with a real pack / --open layout.
 const EXTRA := ["export2x", "export_objects", "at_<x>_<y>_<zoom>", "anim_perf", "wz_<item id>", "anim_farm_perf",
-	"camera_perf", "drag_perf", "ghost_art", "fence_junctions"]
+	"camera_perf", "drag_perf", "ghost_art", "fence_junctions", "junctions_<id+id…>", "rot_<item id>_<0|1>",
+	"conndrag_<item id>", "search_<words_with_underscores>"]
 ## Asset scenarios install a synthetic pack generated from the built-in
 ## placeholders (never real artwork); it is removed again before the next scenario.
 const SyntheticPack := preload("res://tests/fixtures/synthetic_pack.gd")
@@ -553,18 +554,21 @@ func _ghost_art() -> bool:
 	return ok
 
 
-func _fence_junctions() -> bool:
-	## Fence, hedge and cobblestone path pieces in a cross and a T (extra scenario): how the connection art joins
-	## where three or four pieces meet. Each piece draws its own +x / +y links, so a junction is the corner piece
-	## plus its neighbours' links; nothing else is assumed.
+func _fence_junctions(items: Array = ["fence", "hedge", "cobblestone_path"]) -> bool:
+	## Connecting pieces in a cross, a T, a corner, an end pair and on their own, one row per item (extra
+	## scenarios fence_junctions and junctions_<id+id…>): how the connection art joins where pieces meet.
+	## Prints "JUNCTION <item> … shapes cross=.. t=.. corner=.. end=.. isolated=.." (the masks the renderer
+	## draws). The inspector shows the last item's name (one piece selected).
 	var s = _session()
 	var near := Vector2i(26, 24)
 	var centres: Array = []
-	for item_id: String in ["fence", "hedge", "cobblestone_path"]:
+	var last_uid := 0
+	for item_id: String in items:
 		var it: ItemDef = s.db.get_item(item_id)
 		if it == null:
-			continue
-		var o := _free_rect(Vector2i(11, 5), near)
+			print("FAIL junctions: unknown item ", item_id)
+			return false
+		var o := _free_rect(Vector2i(16, 5), near)
 		if o.x == -9999:
 			print("FAIL fence_junctions: no room for ", item_id)
 			return false
@@ -575,15 +579,30 @@ func _fence_junctions() -> bool:
 		var t := o + Vector2i(8, 1)
 		for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(2, 0), Vector2i(-1, 0), Vector2i(-2, 0), Vector2i(0, 1), Vector2i(0, 2)]:
 			tiles.append(t + d)   # T
+		var k := o + Vector2i(12, 1)
+		for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1)]:
+			tiles.append(k + d)   # corner
+		tiles.append(o + Vector2i(12, 4))   # an end pair …
+		tiles.append(o + Vector2i(13, 4))
+		tiles.append(o + Vector2i(15, 3))   # … and a piece on its own
 		var objs: Array = []
 		for tt: Vector2i in tiles:
 			objs.append(s.make_object(it, tt))
 		var uids: Array = s.place_objects(objs, "capture fence_junctions")
 		_undo_after += 1
-		print("JUNCTION %s at %s placed=%d of %d" % [item_id, str(o), uids.size(), objs.size()])
-		for p: Vector2 in Iso.footprint_polygon(o, Vector2i(11, 5)):
+		var shapes := {}
+		for key: String in ["cross", "t", "corner", "end", "isolated"]:
+			var at_t: Vector2i = {"cross": c, "t": t, "corner": k, "end": o + Vector2i(12, 4), "isolated": o + Vector2i(15, 3)}[key]
+			var po: PlacedObject = s.layout.object_at(at_t)
+			shapes[key] = main.renderer.drawn_mask_of(po.uid) if po else -2
+			if po:
+				last_uid = po.uid
+		print("JUNCTION %s at %s placed=%d of %d shapes %s" % [item_id, str(o), uids.size(), objs.size(), str(shapes)])
+		for p: Vector2 in Iso.footprint_polygon(o, Vector2i(16, 5)):
 			centres.append(p)
 		near = o + Vector2i(0, 6)
+	if last_uid != 0 and items.size() > 0 and not (items[0] in ["fence", "hedge", "cobblestone_path"]):
+		s.select([last_uid])   # the inspector shows the item's (English) name
 	if centres.is_empty():
 		return false
 	var box := Rect2(centres[0], Vector2.ZERO)
@@ -593,6 +612,83 @@ func _fence_junctions() -> bool:
 	main._update_view_rect()
 	main.camera.fit_world_rect(box.grow_individual(0, 120, 0, 0), 30.0)
 	await _frames(8)
+	return true
+
+
+func _rotation_shot(arg: String) -> bool:
+	## rot_<item id>_<0|1>: the layout's first <item> selected, in its original (0) or rotated (1)
+	## orientation (R / the inspector's rotate, one undo step undone by the next reset), zoomed in.
+	## Prints "ROT <item> flipped=.. size=.. mirror_art=..".
+	var s = _session()
+	var cut := arg.rfind("_")
+	var iid := arg.substr(0, cut)
+	var want := arg.substr(cut + 1) == "1"
+	var o: PlacedObject = null
+	for x: PlacedObject in s.layout.objects.values():
+		if x.item_id == iid and o == null:
+			o = x
+	if o == null:
+		print("FAIL rot: the layout has no ", iid)
+		return false
+	s.select([o.uid])
+	if o.flipped != want:
+		main.controller.cancel_gesture()
+		s.flip_selection()
+		_undo_after += 1
+	if o.flipped != want:
+		print("FAIL rot: %s did not rotate" % iid)
+		return false
+	main.camera.smooth = false
+	main.camera.set_zoom_level(2.0)
+	main.camera.zoom = Vector2(2.0, 2.0)
+	main.camera.target_zoom = 2.0
+	main.camera.center_on(Iso.footprint_center(o.origin, o.size))
+	var spr = main.renderer.sprite_of(o.uid)
+	print("ROT %s flipped=%s size=%s hand_drawn_mirror=%s" % [iid, str(o.flipped), str(o.size), str(spr != null and spr.mirror != null)])
+	await _frames(12)
+	return true
+
+
+func _conn_drag(item_id: String) -> bool:
+	## conndrag_<item id>: a row of five pieces; the first three are selected and dragged two tiles
+	## down (the shot is taken with the button held): the preview shows the moved line's ends and the
+	## piece left behind unjoined, as they will be after the drop. Prints "CONNDRAG <item> shapes ...".
+	var s = _session()
+	var it: ItemDef = s.db.get_item(item_id)
+	if it == null or it.connect_group.is_empty():
+		print("FAIL conndrag: %s is not a connecting piece" % item_id)
+		return false
+	var o := _free_rect(Vector2i(7, 5), Vector2i(26, 24))
+	if o.x == -9999:
+		print("FAIL conndrag: no room")
+		return false
+	var objs: Array = []
+	for i in 5:
+		objs.append(s.make_object(it, o + Vector2i(1 + i, 1)))
+	var uids: Array = s.place_objects(objs, "capture conndrag")
+	_undo_after += 1
+	if uids.size() != 5:
+		print("FAIL conndrag: placed %d of 5" % uids.size())
+		return false
+	main.camera.smooth = false
+	main.camera.set_zoom_level(2.0)
+	main.camera.zoom = Vector2(2.0, 2.0)
+	main.camera.target_zoom = 2.0
+	main.camera.center_on(Iso.tile_center(o + Vector2i(3, 2)))
+	await _frames(4)
+	s.select([uids[0], uids[1], uids[2]])
+	var a: Vector2 = main.camera.world_to_screen(Iso.tile_center(o + Vector2i(2, 1)))
+	var b: Vector2 = main.camera.world_to_screen(Iso.tile_center(o + Vector2i(2, 3)))
+	_canvas_move(a, 0)
+	_canvas_button(a, true)
+	for i in range(1, 13):
+		_canvas_move(a.lerp(b, i / 12.0), MOUSE_BUTTON_MASK_LEFT)
+		await get_tree().process_frame
+	var shapes: Array = []
+	for u in uids:
+		shapes.append(main.renderer.drawn_mask_of(u))
+	print("CONNDRAG %s shapes while held %s (moved: 0-2, left behind: 3-4) text=%s" % [item_id, str(shapes), main.overlay.cursor_text])
+	await _frames(10)
 	return true
 
 
@@ -1255,6 +1351,20 @@ func _scenario(sc: String) -> bool:
 	if sc.begins_with("wz_"):
 		var ok_wz: bool = await _water_zone_shot(sc.substr(3))
 		return ok_wz
+	if sc.begins_with("junctions_"):
+		var ok_j: bool = await _fence_junctions(Array(sc.substr(10).split("+", false)))
+		return ok_j
+	if sc.begins_with("rot_"):
+		var ok_r: bool = await _rotation_shot(sc.substr(4))
+		return ok_r
+	if sc.begins_with("conndrag_"):
+		var ok_c: bool = await _conn_drag(sc.substr(9))
+		return ok_c
+	if sc.begins_with("search_"):
+		main.catalog._search.text = sc.substr(7).replace("_", " ")
+		main.catalog.refresh()
+		await _frames(30)
+		return true
 	match sc:
 		"tile_drag", "tile_select", "budget_breakdown":
 			var ok_ts: bool = await _tile_select(sc == "tile_drag")

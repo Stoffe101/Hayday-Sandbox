@@ -415,6 +415,9 @@ func _integration() -> void:
 	await _drag_check()
 	await _tile_select_check()
 	await _area_move_check()
+	await _fixpass_check()
+	await _connections_edit_check()
+	await _movement_groups_check()
 	_samples_fit_check()
 	await _motion_check()
 	await _world_art_check()
@@ -2081,6 +2084,504 @@ func _tile_select_check() -> void:
 	_button(qa, false)
 	check(s.selection.is_empty() and main.overlay.tile_drag.size == Vector2i.ZERO, "Esc cancels the tile drag")
 	# Clean up: undo everything this check placed.
+	while s.stack.size() > steps0 and s.stack.can_undo():
+		s.stack.undo()
+	s.clear_selection()
+	await _frames(2)
+
+
+func _squeezed_labels(root: Node) -> Array:
+	## Visible word-wrapped labels with real text but almost no width (a wrapping label
+	## inside a flow row gets none and wraps after every letter).
+	var out: Array = []
+	for n in root.find_children("*", "Label", true, false):
+		var l := n as Label
+		if l.is_visible_in_tree() and l.autowrap_mode != TextServer.AUTOWRAP_OFF and l.text.strip_edges().length() >= 8 and l.size.x < 48.0:
+			out.append("%s (%d px)" % [l.text.left(24), int(l.size.x)])
+	return out
+
+
+func _sprite_of(uid: int) -> Variant:
+	return main.renderer.sprite_of(uid)
+
+
+func _fixpass_check() -> void:
+	## Regression checks for the game-accuracy pass: water pieces connect, Barn and
+	## Silo rotate, every display name is English, and a multi-object move is all
+	## or nothing (nothing left behind), whichever object or tile it is dragged by.
+	print("Game-accuracy regressions")
+	var s := _s()
+	var ctl: EditorController = main.controller
+	s.set_tool("select")
+	s.clear_selection()
+	var steps0 := s.stack.size()
+	# 18 wide: the overlap drag below moves objects at x 9..12 by up to (3, 3)
+	var at := _free_area(Vector2i(20, 6), Vector2i(18, 10))
+	if at.x == -9999:
+		check(false, "free area for the game-accuracy checks")
+		return
+	main.camera.set_zoom_level(1.0)
+	main.camera.center_on(Iso.tile_center(at + Vector2i(6, 4)))
+	await _frames(3)
+	# 1. Ditch / creek / canal / minigolf track / leafy path connect to their own kind.
+	var row := 0
+	for iid in ["ditch", "creek", "venetian_canal", "minigolf_practice_track", "item_decoration_29"]:
+		var it := App.db.get_item(iid)
+		check(it != null and not it.connect_group.is_empty(), "%s is a connecting piece (connect group set)" % iid)
+		if it == null or not it.can_place():
+			continue
+		var y := at.y + row * 2
+		row += 1
+		var a := _put(iid, Vector2i(at.x, y))
+		var b := _put(iid, Vector2i(at.x + 1, y))
+		var c := _put(iid, Vector2i(at.x + 2, y))
+		if a == null or b == null or c == null:
+			check(false, "%s: three pieces placed" % iid)
+			continue
+		main.renderer.ensure_sorted()
+		var mb := Connections.mask_for(s.layout, App.db, b)
+		check(mb == (Connections.SE | Connections.NW), "%s: the middle of a straight line joins both neighbours (mask %d)" % [iid, mb])
+		check(Connections.mask_for(s.layout, App.db, a) == Connections.SE and Connections.mask_for(s.layout, App.db, c) == Connections.NW, "%s: the ends join inward only" % iid)
+		var drawn: Variant = _sprite_of(b.uid)
+		var shape_art: bool = true
+		if shape_art:
+			check(drawn != null and drawn == App.assets.get_sprite(it.art_key, "", mb), "%s: the renderer draws the straight piece" % iid)
+		s.execute(EditCommands.RemoveObjects.new([c.uid]))
+		check(Connections.mask_for(s.layout, App.db, b) == Connections.NW, "%s: removing a neighbour turns the middle into an end" % iid)
+		if shape_art:
+			check(_sprite_of(b.uid) == App.assets.get_sprite(it.art_key, "", Connections.NW), "%s: …and the renderer redraws it" % iid)
+		s.stack.undo()
+		check(Connections.mask_for(s.layout, App.db, b) == (Connections.SE | Connections.NW), "%s: undo restores the join" % iid)
+		check(it.flippable == false, "%s: a connecting piece is not rotatable (like paths)" % iid)
+	# Different connecting kinds never join each other.
+	var d1 := _put("ditch", at + Vector2i(6, 0))
+	var c1 := _put("creek", at + Vector2i(7, 0))
+	if d1 != null and c1 != null:
+		check(Connections.mask_for(s.layout, App.db, d1) == 0 and Connections.mask_for(s.layout, App.db, c1) == 0, "a ditch next to a creek stays unconnected")
+	# 2. Barn and silo rotate (mirror), through the editor's R key, undo and a save round trip.
+	for iid in ["barn", "silo"]:
+		var it2 := App.db.get_item(iid)
+		check(it2 != null and it2.flippable, "%s can be rotated (as in Hay Day)" % iid)
+		var bo: PlacedObject = null
+		for o: PlacedObject in s.layout.objects.values():
+			if o.item_id == iid:
+				bo = o
+		if bo == null:
+			continue
+		var f0 := bo.flipped
+		var size0 := bo.size
+		s.select([bo.uid])
+		_key(KEY_R)
+		check(bo.flipped != f0, "R rotates the %s" % iid)
+		check(bo.size == Vector2i(size0.y, size0.x), "%s keeps its square footprint when rotated (%s)" % [iid, str(bo.size)])
+		check(main.renderer._vis.has(bo.uid) and (main.renderer._vis[bo.uid] as ObjectRenderer.Vis).flipped == bo.flipped, "%s: the renderer draws it mirrored" % iid)
+		var copy := LayoutIO.from_dict(LayoutIO.to_dict(s.layout), App.db)
+		check(copy != null and copy.get_obj(bo.uid) != null and copy.get_obj(bo.uid).flipped == bo.flipped, "%s: rotation survives save / load" % iid)
+		# The inspector for it (its "can't be bought" cost line): no wrapped text squeezed to a sliver.
+		main.inspector.rebuild()
+		await _frames(3)
+		var thin := _squeezed_labels(main.inspector)
+		check(thin.is_empty(), "%s: no inspector text wraps after every letter (%s)" % [iid, str(thin.slice(0, 3))])
+		_key(KEY_Z, true)
+		check(bo.flipped == f0, "undo restores the %s's orientation" % iid)
+		_key(KEY_Z, true, true)
+		check(bo.flipped != f0, "redo rotates the %s again" % iid)
+		_key(KEY_Z, true)
+	# 3. Every display name is English (no Cyrillic, never empty) — public and pack additions.
+	var cyr := RegEx.create_from_string("[\\x{0400}-\\x{04FF}]")
+	var bad: Array = []
+	for it3: ItemDef in App.db.ordered:
+		if it3.name.strip_edges().is_empty() or cyr.search(it3.name) != null:
+			bad.append(it3.id)
+	check(bad.is_empty(), "every catalogue name is English (%d not: %s)" % [bad.size(), str(bad.slice(0, 5))])
+	if not App.db.overrides_pack.is_empty():
+		# A private pack with official names: they reach the catalogue (none dropped by the parser).
+		var game_text := 0
+		for it4: ItemDef in App.db.ordered:
+			if it4.name_status == "game_text":
+				game_text += 1
+		var named: Array = App.db.overrides_report.get("named", [])
+		var renamed: Array = App.db.overrides_report.get("renamed", [])
+		check(game_text == named.size() and (App.db.overrides_report.get("invalid", []) as Array).is_empty(),
+			"pack %s: %d official English names applied (%d renamed, %d confirm the catalogue's), none refused" % [App.db.overrides_pack, named.size(), renamed.size(), named.size() - renamed.size()])
+	# 4. Moves are all or nothing, whatever object the drag starts on.
+	s.clear_selection()
+	var m1 := _put("bench", at + Vector2i(9, 1))
+	var m2 := _put("apple_tree", at + Vector2i(11, 1))
+	var m3 := _put("bench", at + Vector2i(9, 4))
+	var mx := _put("apple_tree", at + Vector2i(10, 2))   # NOT selected; its art overlaps the others
+	if m1 == null or m2 == null or m3 == null or mx == null:
+		check(false, "move checks: objects placed")
+	else:
+		main.renderer.ensure_sorted()
+		var before := {m1.uid: m1.origin, m2.uid: m2.origin, m3.uid: m3.origin, mx.uid: mx.origin}
+		# 4a. Selected by clicks (no tile area); the drag starts where an UNSELECTED object's art is on top.
+		s.select([m1.uid, m2.uid, m3.uid])
+		var p: Variant = null
+		for cand: PlacedObject in [m1, m2, m3]:
+			if p == null:
+				p = _overlap_point(cand, mx)
+		var top_is_unselected := false
+		if p != null:
+			var hit: Dictionary = main.renderer.pick_any(p)
+			top_is_unselected = int(hit.get("uid", 0)) == mx.uid
+		check(p != null, "a spot where a selected object and an unselected one overlap")
+		if p != null and top_is_unselected:
+			var sp: Vector2 = main.camera.world_to_screen(p)
+			var steps := s.stack.size()
+			_move(sp)
+			_button(sp, true)
+			for i in range(1, 7):
+				_move(sp + Vector2(0, 16.0 * i), MOUSE_BUTTON_MASK_LEFT)
+			var held := str(main.overlay.cursor_text)
+			_button(sp + Vector2(0, 96), false)
+			var d: Vector2i = m1.origin - before[m1.uid]
+			check(d != Vector2i.ZERO and m2.origin - before[m2.uid] == d and m3.origin - before[m3.uid] == d and s.stack.size() == steps + 1,
+				"dragging a selected arrangement where another object's art is on top moves the whole selection (Δ %s; while held: %s)" % [str(d), held])
+			check(mx.origin == before[mx.uid], "…and leaves the unselected object alone")
+			if s.stack.size() == steps + 1:
+				_key(KEY_Z, true)
+		elif p != null:
+			print("  (the selected object is on top at the overlap: the press path is covered by the drag checks)")
+		# 4b. Positive control, then a locked object in a click-made selection: nothing moves.
+		s.select([m1.uid, m2.uid, m3.uid])
+		var grab_t := m3.origin   # m3: a bench on free ground below the others
+		var grab := _screen_of_tile(grab_t)
+		var dest := _screen_of_tile(grab_t + Vector2i(0, 3))
+		var o1 := m1.origin
+		var steps1 := s.stack.size()
+		_move(grab)
+		_button(grab, true)
+		for i in range(1, 7):
+			_move(grab.lerp(dest, i / 6.0), MOUSE_BUTTON_MASK_LEFT)
+		_button(dest, false)
+		var dd: Vector2i = m1.origin - o1
+		check(dd != Vector2i.ZERO and m2.origin - before[m2.uid] == dd and m3.origin - before[m3.uid] == dd and s.stack.size() == steps1 + 1,
+			"control: the same drag of the unlocked selection moves all three by %s" % str(dd))
+		if s.stack.size() == steps1 + 1:
+			_key(KEY_Z, true)
+		check(m1.origin == o1 and s.selection.size() == 3, "undo puts them back, still selected")
+		m3.locked = true
+		var steps2 := s.stack.size()
+		_move(grab)
+		_button(grab, true)
+		for i in range(1, 7):
+			_move(grab.lerp(dest, i / 6.0), MOUSE_BUTTON_MASK_LEFT)
+		check(m3.uid in main.overlay.blocker_uids, "while the button is held the locked object is outlined as the reason")
+		_button(dest, false)
+		check(m1.origin == o1 and m2.origin == before[m2.uid] and s.stack.size() == steps2, "with one of them locked the same drag moves nothing (never part of it)")
+		_key(KEY_RIGHT)
+		check(m1.origin == o1 and s.stack.size() == steps2, "an arrow-key nudge of that selection moves nothing either")
+		# The explicit way: leave the unmovable objects out, then move the rest.
+		check(s.has_method("deselect_unmovable"), "an explicit “leave out locked / fixed” action exists")
+		if s.has_method("deselect_unmovable"):
+			s.deselect_unmovable()
+			check(not (m3.uid in s.selection) and m1.uid in s.selection and m2.uid in s.selection, "…which leaves just the locked object out of the selection")
+		m3.locked = false
+	while s.stack.size() > steps0 and s.stack.can_undo():
+		s.stack.undo()
+	s.clear_selection()
+	await _frames(2)
+
+
+func _drawn_as_mask(o: PlacedObject) -> bool:
+	## The renderer draws `o` with the shape its neighbours give it.
+	var it := App.db.get_item(o.item_id)
+	var want := App.assets.get_sprite(it.art_key, App.assets.themed_variant(it.art_key, o.variant, _s().layout.theme()),
+		Connections.mask_for(_s().layout, App.db, o))
+	return _sprite_of(o.uid) == want
+
+
+func _mask(o: PlacedObject) -> int:
+	return Connections.mask_for(_s().layout, App.db, o)
+
+
+func _connections_edit_check() -> void:
+	## Ditch and creek pieces keep the right shape through every kind of edit:
+	## junctions, dragging a line or one piece (the live preview shows the shape it
+	## will get, and the pieces it leaves or joins), paste, duplicate, undo / redo,
+	## save / load and a season change — all through the editor's own input.
+	print("Connections through edits")
+	var s := _s()
+	var ctl: EditorController = main.controller
+	s.set_tool("select")
+	s.clear_selection()
+	var steps0 := s.stack.size()
+	var at := _free_area(Vector2i(24, 10), Vector2i(12, 13))
+	if at.x == -9999:
+		check(false, "free area for the connection checks")
+		return
+	main.camera.set_zoom_level(1.0)
+	main.camera.center_on(Iso.tile_center(at + Vector2i(5, 6)))
+	await _frames(3)
+	var NE := Connections.NE
+	var SE := Connections.SE
+	var SW := Connections.SW
+	var NW := Connections.NW
+	# 1. Junctions: cross, T, corner, end, isolated — each drawn with its own shape.
+	var col := 0
+	for iid in ["ditch", "creek"]:
+		var c0 := at + Vector2i(1 + col, 1)
+		col += 4
+		var mid := _put(iid, c0)
+		var arms := {NE: _put(iid, c0 + Vector2i(0, -1)), SE: _put(iid, c0 + Vector2i(1, 0)),
+			SW: _put(iid, c0 + Vector2i(0, 1)), NW: _put(iid, c0 + Vector2i(-1, 0))}
+		if mid == null or null in arms.values():
+			check(false, "%s: cross placed" % iid)
+			continue
+		main.renderer.ensure_sorted()
+		check(_mask(mid) == 15 and Connections.shape_name(_mask(mid)) == "cross" and _drawn_as_mask(mid), "%s: four neighbours make a cross, drawn as one" % iid)
+		s.execute(EditCommands.RemoveObjects.new([(arms[NE] as PlacedObject).uid]))
+		check(_mask(mid) == (SE | SW | NW) and Connections.shape_name(_mask(mid)) == "t_junction" and _drawn_as_mask(mid), "%s: three make a T junction" % iid)
+		s.execute(EditCommands.RemoveObjects.new([(arms[SE] as PlacedObject).uid]))
+		check(_mask(mid) == (SW | NW) and Connections.shape_name(_mask(mid)) == "corner" and _drawn_as_mask(mid), "%s: two at a right angle make a corner" % iid)
+		s.execute(EditCommands.RemoveObjects.new([(arms[SW] as PlacedObject).uid]))
+		check(_mask(mid) == NW and _drawn_as_mask(mid) and _mask(arms[NW]) == SE and _drawn_as_mask(arms[NW]), "%s: two in a row are two ends" % iid)
+		s.execute(EditCommands.RemoveObjects.new([(arms[NW] as PlacedObject).uid]))
+		check(_mask(mid) == 0 and _drawn_as_mask(mid), "%s: a piece on its own is the isolated piece" % iid)
+		for i in 4:
+			s.stack.undo()
+		check(_mask(mid) == 15 and _drawn_as_mask(mid) and _drawn_as_mask(arms[NE]), "%s: undo brings the cross back, redrawn" % iid)
+	# 2. A selected line dragged as a whole; the piece it leaves turns into an end.
+	var y := at.y + 6
+	var line: Array = []
+	for i in 3:
+		line.append(_put("ditch", Vector2i(at.x + i, y)))
+	var stay := _put("ditch", Vector2i(at.x + 3, y))
+	if null in line or stay == null:
+		check(false, "line placed")
+	else:
+		main.renderer.ensure_sorted()
+		check(_mask(line[2]) == (SE | NW) and _mask(stay) == NW, "a line of four: the third piece is straight, the fourth an end")
+		s.select([line[0].uid, line[1].uid, line[2].uid])
+		var grab := _screen_of_tile(line[1].origin)
+		var dest := _screen_of_tile(line[1].origin + Vector2i(0, 2))
+		var steps := s.stack.size()
+		_move(grab)
+		_button(grab, true)
+		for i in range(1, 7):
+			_move(grab.lerp(dest, i / 6.0), MOUSE_BUTTON_MASK_LEFT)
+		var rr: ObjectRenderer = main.renderer
+		check(rr.drawn_mask_of(line[2].uid) == NW and rr.drawn_mask_of(stay.uid) == 0 and rr.drawn_mask_of(line[1].uid) == (SE | NW) and rr.drawn_mask_of(line[0].uid) == SE,
+			"while dragging, the preview shows the line's end and the left-behind piece unjoined (%d, %d)" % [rr.drawn_mask_of(line[2].uid), rr.drawn_mask_of(stay.uid)])
+		check(rr.preview_mask_of(line[1].uid) == -1 and rr.preview_mask_of(line[0].uid) == -1, "…pieces whose shape doesn't change are not redrawn")
+		_button(dest, false)
+		var d: Vector2i = line[0].origin - Vector2i(at.x, y)
+		check(d == Vector2i(0, 2) and s.stack.size() == steps + 1, "the whole line moved (Δ %s)" % str(d))
+		check(_mask(line[0]) == SE and _mask(line[1]) == (SE | NW) and _mask(line[2]) == NW and _mask(stay) == 0, "after the drop the moved line keeps its shapes and the piece left behind is on its own")
+		var all_drawn := true
+		for o: PlacedObject in line + [stay]:
+			all_drawn = all_drawn and _drawn_as_mask(o)
+		check(all_drawn and main.renderer.preview_mask_of(stay.uid) == -1, "…all drawn with their real shapes (no preview left over)")
+		_key(KEY_Z, true)
+		check(_mask(line[2]) == (SE | NW) and _mask(stay) == NW and _drawn_as_mask(line[2]) and _drawn_as_mask(stay), "Ctrl+Z: the line is joined to it again")
+		_key(KEY_Z, true, true)
+		check(_mask(stay) == 0 and _drawn_as_mask(stay), "Ctrl+Shift+Z: redo separates them again")
+		_key(KEY_Z, true)
+		# 3. One piece dragged next to another: both show the join while held.
+		s.clear_selection()
+		var lone := _put("ditch", Vector2i(at.x + 6, y))
+		var other := _put("ditch", Vector2i(at.x + 8, y))
+		if lone and other:
+			main.renderer.ensure_sorted()
+			var g2 := _screen_of_tile(lone.origin)
+			var d2 := _screen_of_tile(lone.origin + Vector2i(1, 0))
+			_move(g2)
+			_button(g2, true)
+			for i in range(1, 7):
+				_move(g2.lerp(d2, i / 6.0), MOUSE_BUTTON_MASK_LEFT)
+			check(main.renderer.drawn_mask_of(lone.uid) == SE and main.renderer.drawn_mask_of(other.uid) == NW, "dragging a piece next to another previews the join on both")
+			_button(d2, false)
+			check(lone.origin == Vector2i(at.x + 7, y) and _mask(lone) == SE and _mask(other) == NW and _drawn_as_mask(lone) and _drawn_as_mask(other), "…and they are joined after the drop")
+			_key(KEY_Z, true)
+			check(_mask(other) == 0 and _drawn_as_mask(other), "undo parts them")
+		# 4. Paste: the ghosts show the joined line; the pasted pieces are joined.
+		s.select([line[0].uid, line[1].uid, line[2].uid])
+		_key(KEY_C, true)
+		_key(KEY_V, true)
+		check(ctl.stamp_mode, "Ctrl+V: paste mode")
+		var pt := Vector2i(at.x + 5, at.y + 10)
+		_move(_screen_of_tile(pt))
+		var gm: Array = []
+		for g: Dictionary in main.overlay.ghosts:
+			gm.append(int(g.get("mask", -1)))
+		check(gm == [SE, SE | NW, NW], "the paste preview shows the line joined (%s)" % str(gm))
+		var before := {}
+		for o: PlacedObject in s.layout.objects.values():
+			before[o.uid] = true
+		_click_tile(pt)
+		_key(KEY_ESCAPE)
+		var pasted: Array = []
+		for o: PlacedObject in s.layout.objects.values():
+			if not before.has(o.uid) and o.item_id == "ditch":
+				pasted.append(o)
+		pasted.sort_custom(func(a: PlacedObject, b: PlacedObject) -> bool: return a.origin.x < b.origin.x)
+		var pm: Array = []
+		var pdrawn := true
+		for o: PlacedObject in pasted:
+			pm.append(_mask(o))
+			pdrawn = pdrawn and _drawn_as_mask(o)
+		check(pm == gm and pdrawn, "the pasted line is joined like its preview (%s)" % str(pm))
+		# 5. Duplicate right below it: the preview joins the copies to the line above too.
+		if pasted.size() == 3:
+			s.select([pasted[0].uid, pasted[1].uid, pasted[2].uid])
+			_key(KEY_D, true)
+			check(ctl.stamp_mode, "Ctrl+D: duplicate places a copy")
+			var pt2 := pt + Vector2i(0, 1)
+			_move(_screen_of_tile(pt2))
+			var dm: Array = []
+			for g: Dictionary in main.overlay.ghosts:
+				dm.append(int(g.get("mask", -1)))
+			check(dm == [SE | NE, SE | NW | NE, NW | NE], "the duplicate preview joins the copies to each other and to the line above (%s)" % str(dm))
+			_click_tile(pt2)
+			_key(KEY_ESCAPE)
+			check(_mask(pasted[1]) == (SE | NW | SW) and _drawn_as_mask(pasted[1]), "the line above turns into T junctions, redrawn")
+			_key(KEY_Z, true)
+			check(_mask(pasted[1]) == (SE | NW) and _drawn_as_mask(pasted[1]), "undo of the duplicate restores the straight piece")
+		# 6. Save / load: shapes come from the layout, so a loaded copy has the same ones.
+		var copy := LayoutIO.from_dict(LayoutIO.to_dict(s.layout), App.db)
+		var same := copy != null
+		if copy:
+			for o: PlacedObject in s.layout.objects.values():
+				var it := App.db.get_item(o.item_id)
+				if it and not it.connect_group.is_empty():
+					same = same and copy.get_obj(o.uid) != null and Connections.mask_for(copy, App.db, copy.get_obj(o.uid)) == _mask(o)
+		check(same, "a saved and reloaded layout has every piece's shape unchanged")
+		# 7. A season change redraws pieces with their shape kept.
+		var themes := LandmarkView.themes_with_art(s.map, App.assets)
+		if themes.size() > 1:
+			main.set_theme(themes[themes.size() - 1])
+			await _frames(1)
+			check(_drawn_as_mask(line[1]) and _drawn_as_mask(stay), "season %s: pieces keep their shapes" % themes[themes.size() - 1])
+			_key(KEY_Z, true)
+		check(_drawn_as_mask(line[1]) and _drawn_as_mask(stay), "default season: pieces drawn with their shapes")
+	while s.stack.size() > steps0 and s.stack.can_undo():
+		s.stack.undo()
+	s.clear_selection()
+	await _frames(2)
+
+
+func _drag_by_tiles(from: Vector2i, delta: Vector2i, alt: bool = false) -> void:
+	## A real pointer drag from tile `from` to `from + delta` (optionally with Alt held).
+	var a := _screen_of_tile(from)
+	var b := _screen_of_tile(from + delta)
+	_move(a)
+	_button(a, true)
+	for i in range(1, 7):
+		var e := InputEventMouseMotion.new()
+		e.position = a.lerp(b, i / 6.0)
+		e.button_mask = MOUSE_BUTTON_MASK_LEFT
+		e.alt_pressed = alt
+		main._on_canvas_input(e)
+	_button(b, false)
+
+
+func _origins(objs: Array) -> Dictionary:
+	var out := {}
+	for o: PlacedObject in objs:
+		out[o.uid] = o.origin
+	return out
+
+
+func _moved_by(objs: Array, before: Dictionary) -> Array:
+	## The distinct offsets these objects moved by since `before` ([] = none moved).
+	var ds := {}
+	for o: PlacedObject in objs:
+		ds[o.origin - (before[o.uid] as Vector2i)] = true
+	var out := ds.keys()
+	if out.size() == 1 and out[0] == Vector2i.ZERO:
+		return []
+	return out
+
+
+func _movement_groups_check() -> void:
+	## Grouped objects move as one whichever member the drag starts on; two groups
+	## move together; Alt (the snap toggle) changes where they land, never which
+	## objects move; groups survive save / load; a Select All drag or nudge is all
+	## or nothing — never part of the selection.
+	print("Moving groups and selections")
+	var s := _s()
+	s.set_tool("select")
+	s.clear_selection()
+	var steps0 := s.stack.size()
+	var at := _free_area(Vector2i(22, 8), Vector2i(12, 10))
+	if at.x == -9999:
+		check(false, "free area for the group move checks")
+		return
+	main.camera.set_zoom_level(1.0)
+	main.camera.center_on(Iso.tile_center(at + Vector2i(6, 5)))
+	await _frames(3)
+	var g1 := [_put("bench", at + Vector2i(1, 1)), _put("bench", at + Vector2i(3, 1)), _put("apple_tree", at + Vector2i(1, 3))]
+	var g2 := [_put("bench", at + Vector2i(7, 1)), _put("bench", at + Vector2i(9, 1))]
+	var loose := _put("bench", at + Vector2i(5, 6))
+	if null in g1 or null in g2 or loose == null:
+		check(false, "group move checks: objects placed")
+		return
+	main.renderer.ensure_sorted()
+	s.select([g1[0].uid, g1[1].uid, g1[2].uid])
+	_key(KEY_G, true)
+	s.select([g2[0].uid, g2[1].uid])
+	_key(KEY_G, true)
+	s.clear_selection()
+	check(g1[0].group_id != 0 and g1[0].group_id == g1[1].group_id and g1[1].group_id == g1[2].group_id and g2[0].group_id == g2[1].group_id and g2[0].group_id != g1[0].group_id,
+		"Ctrl+G makes two groups")
+	var everyone: Array = g1 + g2 + [loose]
+	# 1. A drag that starts on any member of an unselected group moves the group.
+	for start: PlacedObject in [g1[1], g1[2]]:
+		var b0 := _origins(everyone)
+		var st := s.stack.size()
+		_drag_by_tiles(start.origin, Vector2i(0, 2))
+		var d1 := _moved_by(g1, b0)
+		check(d1.size() == 1 and _moved_by(g2 + [loose], b0).is_empty() and s.stack.size() == st + 1,
+			"dragging %s (a group member, unselected) moves its whole group and nothing else (%s)" % [start.item_id, str(d1)])
+		check(s.selection.size() == 3 and g1[0].uid in s.selection, "…and leaves the group selected")
+		_key(KEY_Z, true)
+		check(_moved_by(everyone, b0).is_empty(), "…undo puts it back in one step")
+		s.clear_selection()
+	# 2. Two groups selected (click + Shift+click) move together, by either one.
+	_click_tile(g1[0].origin)
+	_click_tile(g2[0].origin, true)
+	check(s.selection.size() == 5, "click + Shift+click selects both groups (%d objects)" % s.selection.size())
+	var b2 := _origins(everyone)
+	var st2 := s.stack.size()
+	_drag_by_tiles(g2[1].origin, Vector2i(0, 3))
+	var d2 := _moved_by(g1 + g2, b2)
+	check(d2.size() == 1 and loose.origin == b2[loose.uid] and s.stack.size() == st2 + 1, "dragging one group moves both selected groups together (%s)" % str(d2))
+	_key(KEY_Z, true)
+	# 3. Alt held during the drag: where they land may differ, which objects move does not.
+	var b3 := _origins(everyone)
+	var st3 := s.stack.size()
+	_drag_by_tiles(g1[0].origin, Vector2i(0, 3), true)
+	var d3 := _moved_by(g1 + g2, b3)
+	check((d3.size() == 1 and s.stack.size() == st3 + 1) or (d3.is_empty() and s.stack.size() == st3),
+		"with Alt held the selection still moves as a whole (%s)" % str(d3))
+	check(loose.origin == b3[loose.uid], "…and the unselected object stays")
+	if s.stack.size() == st3 + 1:
+		_key(KEY_Z, true)
+	# 4. Groups survive save / load: a click on one member still selects the whole group.
+	var copy := LayoutIO.from_dict(LayoutIO.to_dict(s.layout), App.db)
+	check(copy != null and copy.expand_to_groups([g1[2].uid]).size() == 3 and copy.expand_to_groups([g2[0].uid]).size() == 2,
+		"groups are kept through save / load")
+	# 5. Select All: a nudge or a drag moves everything or nothing.
+	s.clear_selection()
+	_key(KEY_A, true)
+	var sel_objs: Array = s.selected_objects()
+	var ba := _origins(sel_objs)
+	var sta := s.stack.size()
+	_key(KEY_RIGHT)
+	var da := _moved_by(sel_objs, ba)
+	check((da.size() == 1 and s.stack.size() == sta + 1) or (da.is_empty() and s.stack.size() == sta),
+		"Ctrl+A then → moves all %d objects or none (%s)" % [sel_objs.size(), "moved %s" % str(da) if not da.is_empty() else "none moved: " + s.move_block_text(s.move_blockers())])
+	if s.stack.size() == sta + 1:
+		_key(KEY_Z, true)
+	var bd := _origins(sel_objs)
+	var std := s.stack.size()
+	_drag_by_tiles(loose.origin, Vector2i(0, 1))
+	var dd := _moved_by(sel_objs, bd)
+	check((dd.size() == 1 and s.stack.size() == std + 1) or (dd.is_empty() and s.stack.size() == std),
+		"Ctrl+A then a drag moves all %d objects or none (%s)" % [sel_objs.size(), str(dd)])
+	if s.stack.size() == std + 1:
+		_key(KEY_Z, true)
 	while s.stack.size() > steps0 and s.stack.can_undo():
 		s.stack.undo()
 	s.clear_selection()

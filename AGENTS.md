@@ -27,8 +27,8 @@ Linux / cloud box (counts at the end of W5, 2026-11-10; refreshed at the end of 
 ```bash
 godot --headless --path . --import                                   # after adding class_name scripts / assets
 godot --headless --path . --script res://tools/ci/check_scripts.gd   # compile every script (178)
-godot --headless --path . --script res://tests/run_tests.gd          # unit tests (543 tests / 16,403 assertions)
-godot --headless --path . -- --selftest                              # in-app integration test (597 checks)
+godot --headless --path . --script res://tests/run_tests.gd          # unit tests (552 tests / 16,476 assertions)
+godot --headless --path . -- --selftest                              # in-app integration test (711 checks)
 godot --headless --path . -- --selftest=perf                         # benchmarks (7 checks)
 godot --headless --path . --script res://tests/perf/perf_planning.gd # planning benchmarks (2k/5k/10k)
 godot --headless --path . --script res://tools/ci/check_terrain_pack.gd [-- <terrain.json>] # terrain pack check
@@ -37,6 +37,7 @@ godot --headless --path . -- --selftest=packcycle [--pack=<id>]      # UNINSTALL
 godot --path . -- --install-pack=<zip> [--quit-after-install]        # install an asset pack into user://asset_packs
 tools/ci/visual_tests.sh all [1920x1080:1 ...]                       # Xvfb screenshots → artifacts/screens (isolated data dir)
 python3 tools/ci/validate_data.py                                    # data + licence guard (1,967 items)
+python3 tools/ci/check_catalog.py [--self-test]                      # catalogue consistency: connections, rotation, English names
 python3 tools/ci/check_private_leaks.py [--staged|--include-untracked] # private-art leak guard (+ --self-test)
 tools/ci/install_git_hooks.sh                                        # once per clone: pre-commit/pre-push guard
 godot --path .                                                       # run the app

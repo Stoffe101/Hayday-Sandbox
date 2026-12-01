@@ -20,6 +20,7 @@ const DEFAULTS := {
 	"map_id": "hayday_farm",
 	"favorites": [],
 	"favorite_folders": [],     ## [{id, name, items}] — FavoriteFolders; starred items in none = Unsorted
+	"fav_folders_open": false,  ## Favourites tab: your folders' chips shown (else only All, Unsorted and the open one)
 	"recent_items": [],
 	"recent_layouts": [],
 	"last_layout": "",

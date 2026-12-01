@@ -137,11 +137,17 @@ source is **never added to the repository**; it can only become a **private cata
    (yearly / numbered copies, near-names), *out of scope area* (neighborhood, valley), *unreleased* (placeholder art or
    an untranslated text), *event mechanics*, *customization component*, *missing main-farm object* and *incomplete*.
    It writes a private report to `<root>/qa/<date>/client_records/` and, for the missing main-farm objects with
-   complete data (English text, footprint, real art), `<root>/research/catalog/client_additions.json`.
+   complete data (English text, footprint, real art) from `decorations.csv`, `deco_fences.csv` or `deco_ditches.csv`,
+   `<root>/research/catalog/client_additions.json`.
 2. `build_pack.py` matches their art like any catalogue item (by game text, so the match is exact) and merges them
    into the pack's `catalog_overrides.json` under `"additions"` (`{id: item record}`; footprint status `game_data`;
    name = the game text; category = water for water decorations, seasonal for a themed one, else the public
-   catalogue's keyword rule; flippable only with a mirrored client export).
+   catalogue's keyword rule; decorations rotatable, as the research rule for decorations says (App Store notes, wiki
+   Decorations and Farm pages; a mirrored client export is the client's own flipped art); connecting pieces of the
+   ditch table (`deco_ditches.csv`, e.g. Swamp walkway) are path-style pieces like Ditch and Creek). Additions of
+   earlier runs are kept and rebuilt with the current rules under the same id (once the pack adds an item, the price
+   import matches its record and the record leaves the review list); `--fresh` starts over. Records whose extracted art
+   does not look like the game (Pond tile: a red mask the game's shader paints over) are listed as incomplete.
 3. The app adds them while the pack is installed (`ItemDatabase.apply_overrides`; an addition never replaces a
    catalogue item or alias) and removes them with the pack (`revert_overrides`). The client-price import then matches
    them by their art export like any item, so their price comes from the supplement, never from the additions file.

@@ -167,6 +167,10 @@ collected under [Pending a real screenshot](#pending-a-real-screenshot-and-how-t
   process exits while UI nodes are still alive.
 
 ## Private art and world data
+* **Pond tile is not in the catalogue.** Your client has it (a connecting water piece of `deco_ditches.csv`), but its
+  pieces carry a red mask that the game's shader paints over with grass; the extracted art would show red patches,
+  so the catalogue additions leave it out (listed as incomplete with that reason). Swamp walkway, from the same
+  table, is added.
 * **Verified with the user's real private pack in W5** (never in git; screenshots in the private root only): the
   self-test passes with the pack installed (copied data folder; it failed 8 placeholder-specific checks before
   W5), the world matches the client's level data (WorldValidator, Plan → Accuracy), pack terrain, object

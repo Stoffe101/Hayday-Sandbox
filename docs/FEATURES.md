@@ -23,8 +23,14 @@ Status: ✅ implemented & tested · 🟡 implemented, partially verified · ⬜ 
   folders**: chips above the grid (All · Unsorted · your folders · ＋); right-click a chip to rename, move or delete it
   (its items stay favourites); drag a tile onto a chip or use "Move to folder"; kept in the settings. A category
   tab on the rail always shows that whole category (it leaves Favourites / Recent)
-* ✅ The catalogue's scroll bar sits at the panel's edge with a gap before the tiles, so a click on the right-hand
-  column picks the tile instead of scrolling the list
+* ✅ The catalogue's scroll bar is 12 px wide with a visible track and sits at the panel's edge with a gap before the
+  tiles; the gap belongs to no tile (a click there picks nothing, the hover doesn't light a tile up), so a click
+  aimed at the right-hand column picks that tile and a click aimed at the bar scrolls
+* ✅ Resizing the catalogue: its edge stops at the narrowest the panel can be drawn, so the grip always stays on the
+  edge you see and can be dragged out again; the colour swatches stay circles, shrinking to fit one row (18 → 12 px)
+  and wrapping only below that
+* ✅ Favourites tab: All and Unsorted, then an arrow chip that shows / hides your folders (remembered); the folder you
+  are viewing stays visible while they are folded away
 * ✅ **Keyword and colour search**: what an item is (bench → seat, lantern → light, ditch → water…), season and event
   words, plurals and spellings ("flowers", "grey"/"gray"), several words narrow it down ("pink flowers"); colours are
   measured from the installed art in the background (cached; no new pack needed) and ranked by how much of the art

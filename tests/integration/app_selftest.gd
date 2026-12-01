@@ -419,6 +419,7 @@ func _integration() -> void:
 	await _connections_edit_check()
 	await _movement_groups_check()
 	await _catalog_input_check()
+	await _catalog_grip_check()
 	await _favorites_check()
 	await _paint_brush_check()
 	await _group_member_check()
@@ -2619,6 +2620,37 @@ func _push_key(code: Key, unicode: int = 0) -> void:
 	main.get_viewport().push_input(u)
 
 
+func _push_drag(a: Vector2, b: Vector2, steps: int = 6) -> void:
+	## A left-button drag through the window from a to b (viewport positions).
+	var m := InputEventMouseMotion.new()
+	m.position = a
+	m.global_position = a
+	main.get_viewport().push_input(m)
+	var down := InputEventMouseButton.new()
+	down.position = a
+	down.global_position = a
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.button_mask = MOUSE_BUTTON_MASK_LEFT
+	main.get_viewport().push_input(down)
+	var last := a
+	for i in range(1, steps + 1):
+		var q := a.lerp(b, float(i) / steps)
+		var mm := InputEventMouseMotion.new()
+		mm.position = q
+		mm.global_position = q
+		mm.relative = q - last
+		mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		main.get_viewport().push_input(mm)
+		last = q
+	var up := InputEventMouseButton.new()
+	up.position = b
+	up.global_position = b
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	main.get_viewport().push_input(up)
+
+
 func _push_click(p: Vector2) -> void:
 	## A left click through the window at viewport position p.
 	var m := InputEventMouseMotion.new()
@@ -2641,10 +2673,48 @@ func _catalog_tile_point(id: String) -> Variant:
 	var idx: int = cat._ids.find(id)
 	if idx < 0:
 		return null
-	var r: Rect2 = cat._list.get_item_rect(idx)
+	var r: Rect2 = cat._list.get_item_rect(idx, false)
 	if r.size == Vector2.ZERO:
 		return null
-	return cat._list.get_global_transform_with_canvas() * r.get_center()
+	# Scroll it into view first, as a user would (a small window leaves the list short).
+	var bar: VScrollBar = cat._list.get_v_scroll_bar()
+	var vis_h: float = cat._list.size.y
+	var c := r.get_center()
+	if c.y - bar.value < 8.0 or c.y - bar.value > vis_h - 8.0:
+		bar.value = clampf(c.y - vis_h * 0.5, 0.0, maxf(0.0, bar.max_value - bar.page))
+	return cat._list.get_global_transform_with_canvas() * (c - Vector2(0.0, bar.value))
+
+
+func _catalog_grip_check() -> void:
+	## Dragging the catalogue's edge far in stops at the narrowest the panel can be drawn:
+	## the grip stays on the edge you see (it used to end up inside a wider panel, so the
+	## edge seemed stuck), the colour swatches stay circles (they wrap), and the edge drags
+	## out again.
+	print("Catalogue resize grip")
+	main.set_catalog_expanded(true)
+	await _frames(2)
+	var w0: float = float(App.settings.get_v("catalog_width"))
+	var g: Control = main._catalog_grip
+	var p0: Vector2 = g.get_global_rect().get_center()
+	_push_drag(p0, Vector2(30.0, p0.y))
+	await _frames(3)
+	var cr: Rect2 = main.catalog.get_global_rect()
+	var gc: float = g.get_global_rect().get_center().x
+	check(absf(gc - cr.end.x) <= 6.0, "dragged far in, the grip stays on the panel's edge (grip %d, edge %d)" % [int(gc), int(cr.end.x)])
+	check(cr.size.x <= main.catalog_min_width() + 1.0 and cr.size.x < float(w0 if w0 > 0.0 else 9999.0),
+		"…which is the narrowest the catalogue can be (%d px)" % int(cr.size.x))
+	var round := true
+	var rows := {}
+	for b: Control in main.catalog._swatches.get_children():
+		round = round and is_equal_approx(b.size.x, b.size.y) and b.size.x >= CatalogPanel.SWATCH_MIN
+		rows[int(b.position.y)] = true
+	check(round and rows.size() == 1, "…the colour swatches stay circles in one row (%d px)" % main.catalog.swatch_size)
+	_push_drag(g.get_global_rect().get_center(), Vector2(cr.end.x + 120.0, p0.y))
+	await _frames(3)
+	check(main.catalog.get_global_rect().end.x > cr.end.x + 100.0, "…and the edge drags out again (%d → %d)" % [int(cr.end.x), int(main.catalog.get_global_rect().end.x)])
+	App.settings.set_v("catalog_width", w0)
+	main._update_view_rect()
+	await _frames(2)
 
 
 func _catalog_input_check() -> void:
@@ -2687,6 +2757,14 @@ func _catalog_input_check() -> void:
 		check(s.active_item == cat._ids[right_i] and bar.value == 0.0,
 			"a click on the right edge of a right-column tile picks it, not the scroll bar (%s)" % s.active_item)
 		s.set_tool("select")
+		# The gap between the right-hand tiles and the bar is no tile (ItemList counted it as one).
+		cat._list.deselect_all()
+		var gx: float = (cat.tiles_right() + bar.position.x) * 0.5
+		_push_click(cat._list.get_global_transform_with_canvas() * Vector2(gx, rr.get_center().y))
+		await _frames(2)
+		check(not cat._list.is_anything_selected() and s.tool == "select",
+			"a click in the gap before the scroll bar picks nothing (x %d, tiles end %d, bar %d)" % [int(gx), int(cat.tiles_right()), int(bar.position.x)])
+	check(bar.size.x >= CatalogPanel.SCROLL_W - 0.5, "the catalogue's scroll bar is %d px wide" % int(bar.size.x))
 	cat._search.text = "berry bush"   # Blackberry, Blueberry, Raspberry: another item starts with R
 	cat.refresh()
 	await _frames(3)
@@ -2795,11 +2873,26 @@ func _favorites_check() -> void:
 	main.set_catalog_expanded(true)
 	cat._on_rail("scope:favorites")
 	await _frames(2)
-	var chips: Array = []
+	var chip_texts := func() -> Array:
+		var out: Array = []
+		for b in cat._fav_bar.get_children():
+			if b is Button and b.has_meta("fav_view"):
+				out.append(str(b.text))
+		return out
+	cat.set_folders_open(false)
+	var toggle: Button = null
 	for b in cat._fav_bar.get_children():
-		if b is Button and b.has_meta("fav_view"):
-			chips.append(str(b.text))
-	check(cat._fav_bar.visible and chips.size() == 3, "the Favourites tab shows All / Unsorted / Environment chips (%s)" % str(chips))
+		if b.has_meta("fav_toggle"):
+			toggle = b
+	check(cat._fav_bar.visible and chip_texts.call().size() == 2 and toggle != null,
+		"the Favourites tab shows All / Unsorted and an arrow for your folders (%s)" % str(chip_texts.call()))
+	if toggle:
+		toggle.pressed.emit()
+	check(chip_texts.call().size() == 3 and bool(App.settings.get_v("fav_folders_open")),
+		"…the arrow shows the folders (All / Unsorted / Environment: %s)" % str(chip_texts.call()))
+	cat.set_folders_open(false)
+	cat.set_fav_view(env)
+	check(chip_texts.call().size() == 3, "…and the folder being viewed stays visible while they are folded away")
 	cat.set_fav_view(env)
 	check(cat._ids == ["bench"], "the Environment chip shows just its items (%s)" % str(cat._ids))
 	cat._fav_drop(Vector2.ZERO, {"fav_item": "apple_tree"}, env)

@@ -37,8 +37,10 @@ Classes (first rule that applies; the evidence is written per record):
 Facts written into an addition come from the client data only: name = English game text, footprint = TileWidth x
 TileHeight (status game_data), unlock level, connect style for fence/path pieces (the same name rule
 tools/catalog/build_catalog.py uses), category = water for WaterDeco, seasonal for a Theme, else the public
-catalogue's keyword rule. "flippable" is true only when the client has a mirrored export (ExportNameMirror); prices
-come from the client-price supplement, never from this file.
+catalogue's keyword rule. Decorations are rotatable (the research rule for decorations, docs/research/
+ITEM_DATA_RESEARCH.md "rotatable"; a mirrored export, ExportNameMirror, is the client's own flipped art); connecting
+pieces of the ditch table (deco_ditches) become path-style pieces like Ditch and Creek. Prices come from the
+client-price supplement, never from this file.
 
 Usage
   python3 tools/private_assets/client_catalog.py --review ~/.local/share/HaydaySandbox/private_data/client_prices.json
@@ -64,6 +66,10 @@ import texts_lang  # noqa: E402  (localization columns by language name)
 
 DEFAULT_ROOT = Path(os.environ.get("HAYDAY_PRIVATE_ASSETS", "/root/hayday-sandbox-private-assets"))
 FORMAT = "hayday-sandbox-client-additions"
+# Records whose extracted art does not look like the game: not added (listed as incomplete, with the reason).
+ART_NOT_AS_IN_GAME = {
+	"deco_ditches:pond tile": "its pieces carry a red mask that the game's shader paints over; the extracted art shows red",
+}
 CLASSES = ["missing_farm_object", "duplicate", "variant", "out_of_scope_area", "unreleased", "event_only",
 	"customization_component", "incomplete"]
 CLASS_TEXT = {
@@ -200,9 +206,11 @@ def classify(r: dict, row: dict, text: str, art: list[str], names: dict, items: 
 	if table == "gatherer_habitats" or (cands and row.get("WaterDeco") != "TRUE"):
 		why = "looser name match to " + ", ".join(cands) if cands else "a gatherer home the catalogue may list under another name"
 		return "variant", why + "; choose in Asset manager > Game data if it is the same object", cands
+	if r["key"] in ART_NOT_AS_IN_GAME:
+		return "incomplete", ART_NOT_AS_IN_GAME[r["key"]], []
 	missing = [k for k, ok in (("English text", bool(text)), ("footprint", bool(row.get("TileWidth") and row.get("TileHeight"))),
 		("art", bool(art))) if not ok]
-	if table not in ("decorations", "deco_fences") or missing:
+	if table not in ("decorations", "deco_fences", "deco_ditches") or missing:
 		return "incomplete", ("missing " + ", ".join(missing)) if missing else f"{table}: the client data does not state the item type", []
 	return "missing_farm_object", "main-farm object; text, footprint and art present", []
 
@@ -222,7 +230,18 @@ def addition(r: dict, row: dict, text: str, build: str, ids_taken: set) -> tuple
 	tags = ["client_only"]
 	notes = [f"From your own game files (client {build}, {table}.csv); not in the public catalogue."]
 	rec: dict = {"name": text, "footprint": [w, h], "footprint_status": "game_data", "data_status": "game_data"}
-	if table == "deco_fences":
+	if table == "deco_ditches":
+		# The ditch table's connecting pieces (Ditch, Creek, Swamp walkway): 16 shapes chosen by the neighbours, like
+		# the public catalogue's Ditch and Creek (path style, on the ground, not rotatable).
+		water = (row.get("IsWaterTile", "").upper() == "TRUE" or row.get("WaterDeco", "").upper() == "TRUE"
+			or re.search(r"\b(ditch|creek|canal|river|stream)\b", text.lower()) is not None)
+		cat = "water" if water else "path"
+		rec["category"] = cat
+		rec["connect"] = {"group": iid, "style": "path"}
+		rec["layer"] = "ground"
+		rec["flippable"] = False
+		notes.append("A connecting piece of the client's ditch table (shapes chosen by the neighbours).")
+	elif table == "deco_fences":
 		cat = fence_or_path(text, export)
 		rec["category"] = cat
 		rec["connect"] = {"group": iid, "style": cat}
@@ -244,7 +263,12 @@ def addition(r: dict, row: dict, text: str, build: str, ids_taken: set) -> tuple
 		if row.get("TagSanctuary", "").upper() == "TRUE":
 			tags.append("sanctuary")
 		rec["category"] = cat
-		rec["flippable"] = bool(row.get("ExportNameMirror"))
+		# Rotate = mirror flip. Decorations rotate in the game (App Store notes, en wiki Decorations and Farm pages:
+		# the rule of the public catalogue, docs/research/ITEM_DATA_RESEARCH.md "rotatable"); a hand-drawn mirror
+		# export (ExportNameMirror) is the client's own art for the flipped look.
+		rec["flippable"] = True
+		notes.append("Rotatable: " + ("the client has a hand-drawn mirror image." if row.get("ExportNameMirror")
+			else "decorations rotate in the game (wiki Decorations page, App Store notes; the public catalogue's rule)."))
 	if row.get("UnlockLevel", "").isdigit():
 		rec["unlock_level"] = int(row["UnlockLevel"])
 	rec["tags"] = tags
@@ -266,6 +290,9 @@ def main(argv=None) -> int:
 	ap.add_argument("--out-qa", type=Path)
 	ap.add_argument("--out-additions", type=Path)
 	ap.add_argument("--date", default=dt.date.today().isoformat())
+	ap.add_argument("--previous", type=Path, help="earlier additions to keep (default: the --out-additions file)")
+	ap.add_argument("--fresh", action="store_true", help="do not keep the additions of earlier runs (default: kept, "
+		"rebuilt with the current rules)")
 	a = ap.parse_args(argv)
 	root = a.root
 	tables = a.tables or root / "raw" / "apk_extracted" / a.build / "assets" / "data"
@@ -294,6 +321,31 @@ def main(argv=None) -> int:
 	text_count = collections.Counter((r["table"], tx) for r, _, tx in enriched if tx)
 	ids_taken = set(items) | {al for it in items.values() for al in it.get("aliases", [])}
 	records, additions = [], {}
+	# Additions of earlier runs stay: once the pack adds an item, the price import matches its record and the record
+	# leaves the review list. They are rebuilt from the tables with the current rules, under the same id.
+	prev = {}
+	prev_p = a.previous or out_add
+	if prev_p.is_file() and not a.fresh:
+		prev = (json.loads(prev_p.read_text(encoding="utf-8")).get("additions") or {})
+	reviewed = {r["key"] for r in review}
+	kept = 0
+	for iid, old in sorted(prev.items()):
+		c = old.get("client") or {}
+		if not c.get("table") or c.get("key") in reviewed:
+			continue
+		t = c["table"]
+		if t not in tabs:
+			tabs[t] = read_table(tables / f"{t}.csv")
+		row = tabs[t].get(str(c.get("name", "")).lower())
+		if not row or not row.get("TileWidth") or not row.get("TileHeight"):
+			additions[iid] = old   # no longer in the tables: kept as it was
+		else:
+			text = texts.get(row.get("TID", ""), old.get("name", "")) or old.get("name", "")
+			taken = set(ids_taken)
+			_, add = addition({"table": t, "name": c["name"], "key": c["key"]}, row, text, c.get("build") or a.build, taken)
+			additions[iid] = add
+		ids_taken.add(iid)
+		kept += 1
 	for r, row, text in enriched:
 		export = row.get("ExportName", r.get("export", ""))
 		art = spr.get(export, [])
@@ -337,8 +389,8 @@ def main(argv=None) -> int:
 		"PRIVATE": "Catalogue additions from the user's own game files. Never commit or share.",
 		"source": {"classification": str(out_qa / "classification.json")}, "additions": dict(sorted(additions.items()))}
 	out_add.write_text(json.dumps(add_doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-	print("CLIENT-CATALOG records=%d %s additions=%d -> %s, %s" % (len(records),
-		" ".join(f"{c}={counts.get(c, 0)}" for c in CLASSES), len(additions), out_qa, out_add))
+	print("CLIENT-CATALOG records=%d %s additions=%d (kept from earlier runs: %d) -> %s, %s" % (len(records),
+		" ".join(f"{c}={counts.get(c, 0)}" for c in CLASSES), len(additions), kept, out_qa, out_add))
 	return 0
 
 

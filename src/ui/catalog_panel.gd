@@ -22,6 +22,10 @@ const TILE_MAX := 104.0
 ## the panel's padding: a click on the right edge of a tile must not hit the bar.
 const SCROLL_GAP := 10.0
 const SCROLL_OUT := 8.0
+const SCROLL_W := 12          ## the list's scroll bar width (was the theme's thin 6–8 px)
+const SWATCH := 18            ## colour swatch diameter (largest)
+const SWATCH_MIN := 12        ## smallest diameter before the swatches wrap onto a second row
+const SWATCH_GAP := 4
 const NAME_LINES := 2
 
 var _search: LineEdit
@@ -54,11 +58,12 @@ var _rail_btns: Dictionary = {}    ## "scope:<id>" / "cat:<id>" -> Button
 var _selected_id := ""
 var _collapsed := false
 var _col_w := 0                    ## current tile width (names are wrapped to it)
+var _cols := 1                     ## current number of tile columns
 var _wrap_cache: Dictionary = {}   ## name -> wrapped text at _col_w
 var _states: Array[String] = []    ## per row: RealisticAnalyzer level state
 var _favs: Dictionary = {}
 var _color := ""                       ## colour swatch filter ("" = any colour)
-var _swatches: HBoxContainer
+var _swatches: HFlowContainer
 var _fav_view := FavoriteFolders.ALL   ## favourites scope: all, unsorted or one folder id
 var _fav_bar: HFlowContainer           ## folder chips above the grid (favourites scope only)
 ## Where dialogs open (main.gd sets its modal layer; the panel itself when unset).
@@ -165,6 +170,8 @@ func _ready() -> void:
 	_list.draw.connect(_draw_badges)
 	_list.resized.connect(_on_list_resized)
 	_list.set_drag_forwarding(_fav_drag_data, Callable(), Callable())
+	_list.gui_input.connect(_on_list_gui_input)
+	_style_list_scroll_bar()
 	_fav_bar = HFlowContainer.new()
 	_fav_bar.add_theme_constant_override("h_separation", 4)
 	_fav_bar.add_theme_constant_override("v_separation", 4)
@@ -527,6 +534,7 @@ func _fit_columns() -> void:
 	var hsep := float(_list.get_theme_constant("h_separation"))
 	var fit := _list.size.x - (sb.get_minimum_size().x if sb else 4.0) - _list.get_v_scroll_bar().get_combined_minimum_size().x - 1.0 - SCROLL_GAP
 	var cols := maxi(1, int(floor(fit / (TILE_MIN + hsep))))
+	_cols = cols
 	var w := int(floor(fit / cols - hsep))
 	w = clampi(w, int(TILE_MIN) - 16, int(TILE_MAX))
 	if w == _col_w and _list.fixed_column_width == w:
@@ -540,6 +548,46 @@ func _fit_columns() -> void:
 			var it := App.db.get_item(_ids[i])
 			if it:
 				_list.set_item_text(i, _wrapped(it.name))
+
+
+func _style_list_scroll_bar() -> void:
+	## A wider scroll bar with a visible track (the theme's thin bar was easy to miss
+	## and to hit by accident). Neutral greys: readable in the dark and light themes.
+	var bar := _list.get_v_scroll_bar()
+	var p := SCROLL_W / 2.0
+	var pad := Vector4(p, p, p, p)
+	var track := UiTheme.box(Color(0.5, 0.5, 0.5, 0.14), 999, Color.TRANSPARENT, 0, pad)
+	bar.add_theme_stylebox_override("scroll", track)
+	bar.add_theme_stylebox_override("scroll_focus", track)
+	bar.add_theme_stylebox_override("grabber", UiTheme.box(Color(0.62, 0.62, 0.62, 0.55), 999, Color.TRANSPARENT, 0, pad))
+	bar.add_theme_stylebox_override("grabber_highlight", UiTheme.box(Color(0.72, 0.72, 0.72, 0.8), 999, Color.TRANSPARENT, 0, pad))
+	bar.add_theme_stylebox_override("grabber_pressed", UiTheme.box(UiTheme.c("accent"), 999, Color.TRANSPARENT, 0, pad))
+
+
+func tiles_right() -> float:
+	## Right edge (list coordinates) of the last column's tile box, as drawn: the first
+	## row's item rects plus half the column gap (the hover / selection box).
+	var hsep := float(_list.get_theme_constant("h_separation"))
+	var right := 0.0
+	for i in mini(_list.item_count, _cols + 1):
+		right = maxf(right, _list.get_item_rect(i, false).end.x)
+	return right + hsep * 0.5 if right > 0.0 else _list.size.x
+
+
+func _on_list_gui_input(e: InputEvent) -> void:
+	## Right of the last column's tiles (the gap before the scroll bar) is no tile, but
+	## ItemList counts it as the last column: a click there picked an item and the hover
+	## lit it up. Pointer input there is dropped (the wheel still scrolls).
+	if not e is InputEventMouse or (e as InputEventMouse).position.x <= tiles_right():
+		return
+	if e is InputEventMouseButton and (e as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP,
+			MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]:
+		return
+	if e is InputEventMouseMotion:
+		# The list still sees the move (and so un-hovers its tiles), but off every tile.
+		(e as InputEventMouseMotion).position.x = -1000.0
+		return
+	_list.accept_event()
 
 
 func _wrapped(text: String) -> String:
@@ -860,27 +908,53 @@ func _on_menu(pid: int, id: String) -> void:
 # ---------------------------------------------------------------------------
 
 func _build_swatches(parent: Container) -> void:
-	_swatches = HBoxContainer.new()
-	_swatches.add_theme_constant_override("separation", 3)
+	# Circles in one row that shrink to fit the panel (18 px down to 12 px) and wrap only
+	# below that (stretched, they turned into ovals; a fixed row kept the panel wide).
+	_swatches = HFlowContainer.new()
+	_swatches.add_theme_constant_override("h_separation", SWATCH_GAP)
+	_swatches.add_theme_constant_override("v_separation", 4)
 	for fam in ItemKeywords.COLORS:
 		var b := Button.new()
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(18, 18)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(SWATCH, SWATCH)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.tooltip_text = "Only %s items (measured from the art; click again for any colour)" % fam
 		b.set_meta("color", fam)
 		var col: Color = ItemKeywords.COLORS[fam]
 		for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 			var sb := StyleBoxFlat.new()
 			sb.bg_color = col if st in ["normal", "focus"] else col.lightened(0.15)
-			sb.set_corner_radius_all(9)
+			sb.set_corner_radius_all(SWATCH / 2)
 			sb.border_color = UiTheme.c("accent") if st.contains("pressed") else Color(0, 0, 0, 0.35)
 			sb.set_border_width_all(3 if st.contains("pressed") else 1)
 			b.add_theme_stylebox_override(st, sb)
 		b.pressed.connect(func(): set_color_filter("" if _color == fam else fam))
 		_swatches.add_child(b)
 	parent.add_child(_swatches)
+	_swatches.resized.connect(_fit_swatches)
+
+
+var swatch_size := SWATCH   ## current diameter (tests)
+
+
+func _fit_swatches() -> void:
+	## One row of circles as large as fits (SWATCH_MIN..SWATCH); square buttons, round corners.
+	var n := _swatches.get_child_count()
+	if n == 0 or _swatches.size.x <= 0.0:
+		return
+	var d := clampi(int(floor((_swatches.size.x - SWATCH_GAP * (n - 1)) / n)), SWATCH_MIN, SWATCH)
+	if d == swatch_size and (_swatches.get_child(0) as Control).custom_minimum_size.x == d:
+		return
+	swatch_size = d
+	for b: Button in _swatches.get_children():
+		b.custom_minimum_size = Vector2(d, d)
+		for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			var sb := b.get_theme_stylebox(st) as StyleBoxFlat
+			if sb:
+				sb.set_corner_radius_all(int(ceil(d / 2.0)))
+				sb.set_border_width_all((3 if d >= 16 else 2) if st.contains("pressed") else 1)
 
 
 func set_color_filter(fam: String) -> void:
@@ -960,8 +1034,11 @@ func _rebuild_fav_bar() -> void:
 	var folders := App.settings.fav_folders()
 	var views := [[FavoriteFolders.ALL, "All", App.settings.favorites_in(FavoriteFolders.ALL).size()],
 		[FavoriteFolders.UNSORTED, "Unsorted", App.settings.favorites_in(FavoriteFolders.UNSORTED).size()]]
+	# Your folders fold away behind an arrow chip (the folder being viewed stays visible).
+	var open := bool(App.settings.get_v("fav_folders_open"))
 	for f in folders:
-		views.append([str(f["id"]), str(f["name"]), App.settings.favorites_in(str(f["id"])).size()])
+		if open or str(f["id"]) == _fav_view:
+			views.append([str(f["id"]), str(f["name"]), App.settings.favorites_in(str(f["id"])).size()])
 	for v in views:
 		var b := Button.new()
 		b.text = "%s  %d" % [v[1], v[2]]
@@ -977,10 +1054,28 @@ func _rebuild_fav_bar() -> void:
 		if fid != FavoriteFolders.ALL and fid != FavoriteFolders.UNSORTED:
 			b.gui_input.connect(_on_folder_chip_input.bind(fid))
 		_fav_bar.add_child(b)
+		if v[0] == FavoriteFolders.UNSORTED and not folders.is_empty():
+			_fav_bar.add_child(_folders_toggle(open, folders.size()))
 	var add := UI.icon_button("plus", "New folder", "Ghost", 16)
 	add.focus_mode = Control.FOCUS_NONE
 	add.pressed.connect(func(): new_folder_dialog())
 	_fav_bar.add_child(add)
+
+
+func _folders_toggle(open: bool, n: int) -> Button:
+	## The arrow chip that shows / hides your folders (remembered in the settings).
+	var t := UI.button("" if open else "%d" % n, "chevron-up" if open else "chevron-down",
+		"Hide your folders" if open else "Show your %d folder%s" % [n, "" if n == 1 else "s"], "Ghost")
+	t.set_meta("fav_toggle", true)
+	t.pressed.connect(func():
+		App.settings.set_v("fav_folders_open", not open)
+		_rebuild_fav_bar())
+	return t
+
+
+func set_folders_open(on: bool) -> void:
+	App.settings.set_v("fav_folders_open", on)
+	_rebuild_fav_bar()
 
 
 func _on_folder_chip_input(e: InputEvent, fid: String) -> void:

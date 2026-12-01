@@ -10,6 +10,9 @@ signal reset
 
 var _dragging := false
 var _hover := false
+## The pointer during a drag, in viewport (canvas) coordinates, from the drag's own
+## events (not the OS cursor, which pushed / synthetic input doesn't move).
+var pointer := Vector2.ZERO
 
 
 func _init() -> void:
@@ -36,12 +39,14 @@ func _gui_input(e: InputEvent) -> void:
 			reset.emit()
 		elif e.pressed:
 			_dragging = true
+			pointer = get_global_transform_with_canvas() * (e as InputEventMouseButton).position
 		elif _dragging:
 			_dragging = false
 			released.emit()
 		queue_redraw()
 		accept_event()
 	elif e is InputEventMouseMotion and _dragging:
+		pointer = get_global_transform_with_canvas() * (e as InputEventMouseMotion).position
 		dragged.emit(e.relative.x)
 		accept_event()
 

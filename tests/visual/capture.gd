@@ -29,7 +29,7 @@ const ALL := ["overview", "place_valid", "place_invalid", "selection", "search",
 ## Not part of "all": only meaningful with a real pack / --open layout.
 const EXTRA := ["export2x", "export_objects", "at_<x>_<y>_<zoom>", "anim_perf", "wz_<item id>", "anim_farm_perf",
 	"camera_perf", "drag_perf", "ghost_art", "fence_junctions", "junctions_<id+id…>", "rot_<item id>_<0|1>",
-	"conndrag_<item id>", "search_<words_with_underscores>", "color_<family>", "rotfence_<item id>", "feat_<group|hidden|fit|scatter|ruler|budget|favs>"]
+	"conndrag_<item id>", "search_<words_with_underscores>", "color_<family>", "rotfence_<item id>", "feat_<group|hidden|fit|scatter|ruler|budget|favs|favs_open|crops>"]
 ## Asset scenarios install a synthetic pack generated from the built-in
 ## placeholders (never real artwork); it is removed again before the next scenario.
 const SyntheticPack := preload("res://tests/fixtures/synthetic_pack.gd")
@@ -786,9 +786,22 @@ func _feature_shot(what: String) -> bool:
 			for id in ["apple_tree", "cherry_tree", "raspberry_bush", "daisies"]:
 				_app().settings.set_favorite_folder(id, env)
 			_app().settings.set_favorite_folder("park_bench", FavoriteFolders.UNSORTED)
+			for extra in ["Paths", "Lights", "Water", "Corner garden"]:
+				_app().settings.add_fav_folder(extra)
 			main.set_catalog_expanded(true)
 			main.catalog._on_rail("scope:favorites")
-			main.catalog.set_fav_view(env)
+			main.catalog.set_folders_open(false)
+			main.catalog.set_fav_view(FavoriteFolders.ALL)
+		"favs_open":
+			var env2: String = _app().settings.add_fav_folder("Environment")
+			for id in ["apple_tree", "cherry_tree", "raspberry_bush", "daisies"]:
+				_app().settings.set_favorite_folder(id, env2)
+			for extra in ["Paths", "Lights", "Water", "Corner garden"]:
+				_app().settings.add_fav_folder(extra)
+			main.set_catalog_expanded(true)
+			main.catalog._on_rail("scope:favorites")
+			main.catalog.set_folders_open(true)
+			main.catalog.set_fav_view(env2)
 		_:
 			print("FAIL feat: unknown %s" % what)
 			return false

@@ -515,6 +515,13 @@ func _fixed_refusal(action: String) -> bool:
 	return true
 
 
+func catalog_min_width() -> float:
+	## The narrowest the expanded catalogue can be drawn (its content's minimum width).
+	if catalog == null or catalog.is_collapsed():
+		return CATALOG_MIN
+	return maxf(CATALOG_MIN, ceilf(catalog.get_combined_minimum_size().x))
+
+
 func catalog_width(win_w: float) -> float:
 	## Expanded catalogue width: the remembered one (settings), else ~17.5 % of the window.
 	var saved := float(App.settings.get_v("catalog_width"))
@@ -616,9 +623,9 @@ func _make_grip(setting: String) -> PanelGrip:
 	g.anchor_bottom = 1
 	g.dragged.connect(func(_dx: float):
 		var vs := root.get_viewport_rect().size
-		var x := root.get_local_mouse_position().x
+		var x := (root.get_global_transform_with_canvas().affine_inverse() * g.pointer).x
 		var w := (x - MARGIN) if setting == "catalog_width" else (vs.x - MARGIN - x)
-		var lo := CATALOG_MIN if setting == "catalog_width" else (PLAN_MIN if setting == "plan_width" else INSPECTOR_MIN)
+		var lo := catalog_min_width() if setting == "catalog_width" else (PLAN_MIN if setting == "plan_width" else INSPECTOR_MIN)
 		App.settings.set_v(setting, roundf(clampf(w, lo, _side_max(vs.x, lo))), false)
 		_update_view_rect())
 	g.released.connect(func(): App.settings.save_settings())
@@ -650,7 +657,9 @@ func _layout_panels() -> void:
 	if expanded and right_open and vs.x - 2.0 * m - catalog_width(vs.x) - rw - 2.0 * GAP < dock.pill_width(true) + 16.0:
 		expanded = false
 	catalog.set_collapsed(not expanded)
-	var cw := catalog_width(vs.x) if expanded else catalog.rail_width()
+	# Never narrower than the expanded catalogue can be: a panel kept wider than its
+	# offsets left the resize grip inside it, away from the edge you see.
+	var cw := maxf(catalog_width(vs.x), catalog_min_width()) if expanded else catalog.rail_width()
 	catalog.offset_left = m
 	catalog.offset_right = m + cw
 	catalog.offset_top = top

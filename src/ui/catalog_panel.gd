@@ -53,6 +53,12 @@ var _col_w := 0                    ## current tile width (names are wrapped to i
 var _wrap_cache: Dictionary = {}   ## name -> wrapped text at _col_w
 var _states: Array[String] = []    ## per row: RealisticAnalyzer level state
 var _favs: Dictionary = {}
+var _color := ""                       ## colour swatch filter ("" = any colour)
+var _swatches: HBoxContainer
+var _fav_view := FavoriteFolders.ALL   ## favourites scope: all, unsorted or one folder id
+var _fav_bar: HFlowContainer           ## folder chips above the grid (favourites scope only)
+## Where dialogs open (main.gd sets its modal layer; the panel itself when unset).
+var modal_parent: Control
 var _empty: Label                  ## "No items match …" over the empty grid
 var _detail_is_hint := true        ## the detail card shows only the placing hint
 ## Height of the badge row above each thumbnail (_draw_icon draws the thumbnail below it).
@@ -87,13 +93,14 @@ func _ready() -> void:
 	head.add_child(am)
 	v.add_child(head)
 	_search = LineEdit.new()
-	_search.placeholder_text = "Search items…  (Ctrl+F)"
-	_search.tooltip_text = "Search 1,900+ items by name or tag (Ctrl+F)"
+	_search.placeholder_text = "Search: name, kind, colour…  (Ctrl+F)"
+	_search.tooltip_text = "Search 1,900+ items by name, what they are (bench, light, water, tree…), season or event (christmas, halloween…) or colour (yellow, pink…); several words narrow it down (Ctrl+F)"
 	_search.right_icon = Icons.get_icon("search", 18)
 	_search.clear_button_enabled = true
 	_search.text_changed.connect(func(_t): _debounce.start())
 	_search.gui_input.connect(_on_search_input)
 	v.add_child(_search)
+	_build_swatches(v)
 	var bar := UI.hbox(4)
 	_scope_label = UI.label("All items", "Dim")
 	_scope_label.clip_text = true
@@ -147,9 +154,18 @@ func _ready() -> void:
 	_list.item_selected.connect(_on_selected)
 	_list.item_clicked.connect(_on_clicked)
 	_list.focus_mode = Control.FOCUS_CLICK
+	# No type-to-jump: with the list focused, R (rotate) used to pick the next item whose
+	# name starts with "R" instead of rotating the one being placed.
+	_list.allow_search = false
 	_list.allow_rmb_select = true
 	_list.draw.connect(_draw_badges)
 	_list.resized.connect(_on_list_resized)
+	_list.set_drag_forwarding(_fav_drag_data, Callable(), Callable())
+	_fav_bar = HFlowContainer.new()
+	_fav_bar.add_theme_constant_override("h_separation", 4)
+	_fav_bar.add_theme_constant_override("v_separation", 4)
+	_fav_bar.visible = false
+	v.add_child(_fav_bar)
 	v.add_child(_list)
 	_empty = UI.label("", "Dim", true)
 	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -403,9 +419,14 @@ func refresh() -> void:
 		filters["category"] = _category
 	if _filters["trusted_only"]:
 		filters["status"] = "trusted"
+	if not _color.is_empty():
+		filters["color"] = _color
 	if _scope == "favorites":
+		if _fav_view != FavoriteFolders.ALL and _fav_view != FavoriteFolders.UNSORTED \
+				and FavoriteFolders.index_of(App.settings.fav_folders(), _fav_view) < 0:
+			_fav_view = FavoriteFolders.ALL   # the folder was deleted
 		var d := {}
-		for f in App.settings.get_v("favorites"):
+		for f in App.settings.favorites_in(_fav_view):
 			d[f] = true
 		filters["ids"] = d
 	elif _scope == "recent":
@@ -413,7 +434,11 @@ func refresh() -> void:
 		for f in App.settings.get_v("recent_items"):
 			d2[f] = true
 		filters["ids"] = d2
+	_rebuild_fav_bar()
 	var results := App.db.search(_search.text, filters, _sort)
+	if _scope == "favorites" and _fav_view != FavoriteFolders.ALL and _search.text.is_empty() and _sort == "relevance":
+		var forder: Array = App.settings.favorites_in(_fav_view)   # a folder keeps the user's order
+		results.sort_custom(func(a, b): return forder.find(a.id) < forder.find(b.id))
 	if _scope == "recent" and _search.text.is_empty():
 		var order: Array = App.settings.get_v("recent_items")
 		results.sort_custom(func(a, b): return order.find(a.id) < order.find(b.id))
@@ -458,7 +483,12 @@ func refresh() -> void:
 	_update_level_strip(lf, mode, level)
 	_empty.visible = _ids.is_empty()
 	if _ids.is_empty():
-		var msg := "No favourites yet — right-click an item to star it." if _scope == "favorites" else ("Nothing placed recently." if _scope == "recent" else "No items match “%s”." % _search.text)
+		var fav_msg := "No favourites yet — right-click an item (or use ☆ Favourite in the inspector) to star it."
+		if _fav_view != FavoriteFolders.ALL and not (App.settings.get_v("favorites") as Array).is_empty():
+			fav_msg = "This folder is empty — drag a tile onto its chip, or right-click a tile › Move to folder."
+		if not _color.is_empty() and App.colors != null and App.colors.running:
+			fav_msg = "Measuring colours from the art… one moment."
+		var msg := fav_msg if _scope == "favorites" else ("Nothing placed recently." if _scope == "recent" else "No items match “%s”." % _search.text)
 		if mode == FarmLayout.MODE_REALISTIC and not _show_locked and int(lf["locked"]) > 0:
 			msg = "Nothing here is unlocked at level %d yet — %s locked item%s hidden. Use “Show locked” to see them." % [level, UI.fmt_int(lf["locked"]), "" if int(lf["locked"]) == 1 else "s"]
 		_empty.text = msg
@@ -763,19 +793,34 @@ func _on_selected(idx: int) -> void:
 	_selected_id = id
 	_show_detail(_selected_id)
 	item_chosen.emit(_selected_id)
+	# The keyboard goes back to the farm (R rotates, arrows pan), not to the list.
+	_list.release_focus()
 
 
 func _on_clicked(idx: int, _at: Vector2, button: int) -> void:
-	if button != MOUSE_BUTTON_RIGHT or idx >= _ids.size() or _ids[idx].is_empty():
+	if idx >= _ids.size() or _ids[idx].is_empty():
+		return
+	if button == MOUSE_BUTTON_LEFT:
+		# A click on the tile that is already selected (after leaving place mode) picks
+		# it again: the list only reports clicks that change the selection.
+		var cur := _ids[idx]
+		var s := App.session
+		if cur == _selected_id and s != null and not (s.tool == "place" and s.active_item == cur):
+			_on_selected(idx)
+		return
+	if button != MOUSE_BUTTON_RIGHT:
 		return
 	var id := _ids[idx]
 	var pm := PopupMenu.new()
 	var fav: bool = id in App.settings.get_v("favorites")
 	pm.add_item("Remove from favourites" if fav else "Add to favourites", 0)
+	var sub := folder_menu([id])
+	add_child(pm)
+	pm.add_child(sub)
+	pm.add_submenu_node_item("Move to folder" if fav else "Add to folder", sub)
 	pm.add_item("Select all placed", 1)
 	pm.add_item("Show details", 2)
 	pm.id_pressed.connect(_on_menu.bind(id))
-	add_child(pm)
 	pm.popup(Rect2i(Vector2i(get_viewport().get_mouse_position()), Vector2i.ZERO))
 	pm.popup_hide.connect(pm.queue_free)
 
@@ -795,6 +840,189 @@ func _on_menu(pid: int, id: String) -> void:
 				App.session.select(uids, false, false)
 		2:
 			_show_detail(id)
+
+
+# ---------------------------------------------------------------------------
+# Colour swatches (ItemKeywords.COLORS; colours measured by App.colors)
+# ---------------------------------------------------------------------------
+
+func _build_swatches(parent: Container) -> void:
+	_swatches = HBoxContainer.new()
+	_swatches.add_theme_constant_override("separation", 3)
+	for fam in ItemKeywords.COLORS:
+		var b := Button.new()
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(18, 18)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = "Only %s items (measured from the art; click again for any colour)" % fam
+		b.set_meta("color", fam)
+		var col: Color = ItemKeywords.COLORS[fam]
+		for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = col if st in ["normal", "focus"] else col.lightened(0.15)
+			sb.set_corner_radius_all(9)
+			sb.border_color = UiTheme.c("accent") if st.contains("pressed") else Color(0, 0, 0, 0.35)
+			sb.set_border_width_all(3 if st.contains("pressed") else 1)
+			b.add_theme_stylebox_override(st, sb)
+		b.pressed.connect(func(): set_color_filter("" if _color == fam else fam))
+		_swatches.add_child(b)
+	parent.add_child(_swatches)
+
+
+func set_color_filter(fam: String) -> void:
+	_color = fam if ItemKeywords.COLORS.has(fam) else ""
+	for b in _swatches.get_children():
+		(b as Button).set_pressed_no_signal(str(b.get_meta("color")) == _color)
+	refresh()
+
+
+func color_filter() -> String:
+	return _color
+
+
+func on_colors_measured() -> void:
+	## App.colors finished: results that depend on colours may change.
+	if not _color.is_empty() or not _search.text.is_empty():
+		refresh()
+
+
+# ---------------------------------------------------------------------------
+# Favourite folders (FavoriteFolders; stored in the settings)
+# ---------------------------------------------------------------------------
+
+func folder_menu(item_ids: Array) -> PopupMenu:
+	## "Unsorted / <folders> / New folder…": stars `item_ids` and files them there.
+	## Also used by the inspector's ☆ button and the farm's right-click menu.
+	var pm := PopupMenu.new()
+	var cur := App.settings.favorite_folder_of(str(item_ids[0])) if item_ids.size() == 1 else "?"
+	var starred: bool = item_ids.size() == 1 and str(item_ids[0]) in App.settings.get_v("favorites")
+	pm.add_radio_check_item("Unsorted", 0)
+	pm.set_item_checked(0, starred and cur == "")
+	var folders := App.settings.fav_folders()
+	for i in folders.size():
+		pm.add_radio_check_item(str(folders[i]["name"]), 1 + i)
+		pm.set_item_checked(pm.item_count - 1, cur == str(folders[i]["id"]))
+	pm.add_separator()
+	pm.add_item("New folder…", 999)
+	pm.id_pressed.connect(func(fid: int):
+		if fid == 999:
+			new_folder_dialog(item_ids)
+		elif fid == 0:
+			for it in item_ids:
+				App.settings.set_favorite_folder(str(it), FavoriteFolders.UNSORTED)
+		elif fid - 1 < folders.size():
+			for it in item_ids:
+				App.settings.set_favorite_folder(str(it), str(folders[fid - 1]["id"])))
+	return pm
+
+
+func new_folder_dialog(item_ids: Array = []) -> void:
+	## Asks for a name; files `item_ids` in the new folder.
+	Modal.prompt(modal_parent if modal_parent else self, "New favourites folder", "", func(t: String):
+		var fid := App.settings.add_fav_folder(t)
+		for it in item_ids:
+			App.settings.set_favorite_folder(str(it), fid)
+		if _scope == "favorites":
+			_fav_view = fid
+			refresh(), "e.g. Environment, Paths, Lights")
+
+
+func set_fav_view(view: String) -> void:
+	_fav_view = view
+	refresh()
+
+
+func fav_view() -> String:
+	return _fav_view
+
+
+func _rebuild_fav_bar() -> void:
+	if _fav_bar == null:
+		return
+	_fav_bar.visible = _scope == "favorites"
+	UI.clear(_fav_bar)
+	if not _fav_bar.visible:
+		return
+	var folders := App.settings.fav_folders()
+	var views := [[FavoriteFolders.ALL, "All", App.settings.favorites_in(FavoriteFolders.ALL).size()],
+		[FavoriteFolders.UNSORTED, "Unsorted", App.settings.favorites_in(FavoriteFolders.UNSORTED).size()]]
+	for f in folders:
+		views.append([str(f["id"]), str(f["name"]), App.settings.favorites_in(str(f["id"])).size()])
+	for v in views:
+		var b := Button.new()
+		b.text = "%s  %d" % [v[1], v[2]]
+		b.toggle_mode = true
+		b.button_pressed = _fav_view == v[0]
+		b.focus_mode = Control.FOCUS_NONE
+		b.tooltip_text = "Show %s" % ("every favourite" if v[0] == FavoriteFolders.ALL else ("favourites in no folder" if v[0] == FavoriteFolders.UNSORTED else "the folder “%s” — right-click to rename, move or delete; drop a tile here to file it" % v[1]))
+		b.set_meta("fav_view", v[0])
+		var fid: String = v[0]
+		b.pressed.connect(func(): set_fav_view(fid))
+		if fid != FavoriteFolders.ALL:
+			b.set_drag_forwarding(Callable(), _fav_can_drop, _fav_drop.bind(fid))
+		if fid != FavoriteFolders.ALL and fid != FavoriteFolders.UNSORTED:
+			b.gui_input.connect(_on_folder_chip_input.bind(fid))
+		_fav_bar.add_child(b)
+	var add := UI.icon_button("plus", "New folder", "Ghost", 16)
+	add.focus_mode = Control.FOCUS_NONE
+	add.pressed.connect(func(): new_folder_dialog())
+	_fav_bar.add_child(add)
+
+
+func _on_folder_chip_input(e: InputEvent, fid: String) -> void:
+	if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT):
+		return
+	var folders := App.settings.fav_folders()
+	var i := FavoriteFolders.index_of(folders, fid)
+	if i < 0:
+		return
+	var pm := PopupMenu.new()
+	pm.add_item("Rename…", 0)
+	pm.add_item("Move left", 1)
+	pm.set_item_disabled(1, i == 0)
+	pm.add_item("Move right", 2)
+	pm.set_item_disabled(2, i == folders.size() - 1)
+	pm.add_separator()
+	pm.add_item("Delete folder (items stay favourites)", 3)
+	pm.id_pressed.connect(_on_folder_menu.bind(fid, str(folders[i]["name"])))
+	add_child(pm)
+	pm.popup_hide.connect(pm.queue_free)
+	pm.popup(Rect2i(Vector2i(get_viewport().get_mouse_position()), Vector2i.ZERO))
+
+
+func _on_folder_menu(act: int, fid: String, fname: String) -> void:
+	match act:
+		0:
+			Modal.prompt(modal_parent if modal_parent else self, "Rename folder", fname,
+				func(t: String): App.settings.rename_fav_folder(fid, t))
+		1:
+			App.settings.move_fav_folder(fid, -1)
+		2:
+			App.settings.move_fav_folder(fid, 1)
+		3:
+			App.settings.delete_fav_folder(fid)
+
+
+func _fav_drag_data(at: Vector2) -> Variant:
+	## Dragging a tile (favourites scope): drop it on a folder chip to file it.
+	if _scope != "favorites":
+		return null
+	var idx := _list.get_item_at_position(at, true)
+	if idx < 0 or idx >= _ids.size():
+		return null
+	var l := UI.label(App.db.get_item(_ids[idx]).name if App.db.get_item(_ids[idx]) else _ids[idx])
+	set_drag_preview(l)
+	return {"fav_item": _ids[idx]}
+
+
+func _fav_can_drop(_at: Vector2, data: Variant) -> bool:
+	return data is Dictionary and (data as Dictionary).has("fav_item")
+
+
+func _fav_drop(_at: Vector2, data: Variant, fid: String) -> void:
+	if _fav_can_drop(_at, data):
+		App.settings.set_favorite_folder(str(data["fav_item"]), fid)
 
 
 func select_item(id: String) -> void:

@@ -73,6 +73,10 @@ var _move_conn: Array = []        ## the dragged objects that join neighbours (f
 var _conn_base := {}              ## …their shapes when the drag started (uid -> mask)
 var _move_delta := Vector2i.ZERO
 var _paint_objs: Array = []
+var _paint_last := Vector2i(-99999, -99999)   ## last tile a paint stroke reached
+var _group_pick := 0              ## clicked a member of the selected group: a click picks just it
+var _stamp_ats: Array = []         ## paste stroke: top corners of the copies so far
+var _stamp_rects: Array = []       ## …and the footprints they take
 var _paint_tiles: Dictionary = {}
 var _erase_uids: Dictionary = {}
 var _space_down := false
@@ -195,6 +199,7 @@ func _mouse_button(e: InputEventMouseButton) -> bool:
 
 
 func _begin(e: InputEventMouseButton, gesture: String) -> void:
+	_group_pick = 0
 	_press_pos = e.position
 	_press_tile = tile_at(e.position)
 	_press_world = world_at(e.position)
@@ -279,9 +284,28 @@ func _is_repeat_click(w: Vector2) -> bool:
 	return Time.get_ticks_msec() - _last_click_ms <= CYCLE_WINDOW_MS and w.distance_to(_last_click_world) * camera.current_zoom() <= CYCLE_SLOP_PX
 
 
+func _whole_group_selected(uid: int) -> bool:
+	var o := session.layout.get_obj(uid)
+	if o == null or o.group_id == 0:
+		return false
+	var members := session.layout.expand_to_groups([uid])
+	if members.size() < 2 or session.selection.size() != members.size():
+		return false
+	for m in members:
+		if not m in session.selection:
+			return false
+	return true
+
+
 func _finish_click(e: InputEventMouseButton) -> void:
 	## Press and release without a drag: another click on the same spot selects
-	## the next object down.
+	## the next object down; a click on a member of the selected group picks just it.
+	if _group_pick != 0:
+		session.select([_group_pick], false, false)
+		_group_pick = 0
+		_last_click_world = _press_world
+		_last_click_ms = Time.get_ticks_msec()
+		return
 	if _press_repeat and not (e.shift_pressed or e.ctrl_pressed) and _press_stack.size() >= 2:
 		var i := _selected_index(_press_stack)
 		if i >= 0:
@@ -331,6 +355,10 @@ func _update_hover(t: Vector2i, screen: Vector2) -> void:
 		overlay.cursor_text = ""
 		overlay.cursor_reasons = PackedStringArray()
 		_set_blockers(null)
+	if session.tool == "measure" and _gesture.is_empty():
+		var runs := session.free_runs(t)
+		overlay.measure_hover = [t, runs]
+		overlay.cursor_text = ("Free here: %d tiles along ↘ · %d along ↙" % [runs.x, runs.y]) if runs != Vector2i.ZERO else "Not free here"
 	if session.tool == "land":
 		var pid := session.map.plot_id_at(t)
 		var blocked := not pid.is_empty() and not plot_unlock_block(pid).is_empty()
@@ -481,7 +509,13 @@ func _left_press(e: InputEventMouseButton) -> void:
 		_eyedrop(w)
 		return
 	if stamp_mode:
+		# Pasting: a click places one copy; a press-and-drag paints copies along the
+		# stroke (copied path / ditch / fence pieces join up like a painted line).
 		_gesture = "stamp"
+		_stamp_ats = []
+		_stamp_rects = []
+		_paint_last = _press_tile
+		_stamp_try(_press_tile)
 		return
 	_press_lm = ""
 	match session.tool:
@@ -522,10 +556,15 @@ func _left_press(e: InputEventMouseButton) -> void:
 				session.select_landmark(_press_lm)
 				_gesture = "landmark"
 			elif uid != 0:
+				_group_pick = 0
 				if e.shift_pressed or e.ctrl_pressed:
 					session.select([uid], true)
 				elif not uid in session.selection:
 					session.select([uid])
+				elif _whole_group_selected(uid):
+					# The group is selected and one member is clicked again: a click (no
+					# drag) picks just that member; a drag still moves the whole group.
+					_group_pick = uid
 				_gesture = "move"
 			else:
 				_gesture = _ground_gesture(e)
@@ -536,11 +575,20 @@ func _left_press(e: InputEventMouseButton) -> void:
 				_gesture = "line"
 			elif session.brush == "rect":
 				_gesture = "rect"
+			elif session.brush == "scatter":
+				_gesture = "scatter"
+				_preview_scatter(_press_tile)
 			else:
 				_gesture = "paint"
 				_paint_objs = []
 				_paint_tiles = {}
 				_paint_at(_press_tile)
+				_paint_last = _press_tile
+		"measure":
+			_gesture = "measure"
+			overlay.measure = [_press_tile, _press_tile]
+			overlay.measure_text = EditorOverlay.measure_label(_press_tile, _press_tile)
+			overlay.refresh()
 		"erase":
 			_erase_uids = {}
 			if e.shift_pressed:
@@ -737,7 +785,18 @@ func _update_drag(t: Vector2i, screen: Vector2) -> void:
 				overlay.ghost_result = res
 				overlay.cursor_text = "%d × %d" % [r.size.x, r.size.y]
 		"paint":
-			_paint_at(t)
+			_paint_to(t)
+		"scatter":
+			_preview_scatter(t)
+		"stamp":
+			for tt in line4(_paint_last, t):
+				_stamp_try(tt)
+			_paint_last = t
+			_preview_stamps()
+		"measure":
+			overlay.measure = [_press_tile, t]
+			overlay.measure_text = EditorOverlay.measure_label(_press_tile, t)
+			overlay.cursor_text = overlay.measure_text
 		"line", "rect":
 			_preview_multi(t)
 		"erase":
@@ -796,6 +855,14 @@ func _end(e: InputEventMouseButton) -> void:
 			overlay.marquee = Rect2()
 		"paint":
 			_commit_paint()
+		"scatter":
+			overlay.ghosts = []
+			overlay.ghost_result = null
+			var n := session.scatter_place(Iso.rect_from_corners(_press_tile, tile_at(e.position)))
+			if n > 0:
+				session.message.emit("Scattered %d objects — Re-roll in the inspector for another arrangement" % n, "info")
+		"measure":
+			pass   # the measurement stays on screen until the next press / Esc
 		"line", "rect":
 			_commit_multi(tile_at(e.position))
 		"erase":
@@ -810,7 +877,12 @@ func _end(e: InputEventMouseButton) -> void:
 			var r := Iso.rect_from_corners(_press_tile, tile_at(e.position))
 			_create_annotation(r, was_drag)
 		"stamp":
-			_commit_stamp()
+			if was_drag and not _stamp_ats.is_empty():
+				_commit_stamp_stroke()
+			else:
+				_commit_stamp()
+			_stamp_ats = []
+			_stamp_rects = []
 	overlay.line_tiles = []
 	overlay.cursor_text = ""
 	overlay.cursor_reasons = PackedStringArray()
@@ -842,7 +914,9 @@ func _cancel_gesture() -> void:
 	_move_conn = []
 	_conn_base = {}
 	_paint_objs = []
+	_paint_last = Vector2i(-99999, -99999)
 	if overlay:
+		overlay.scatter_area = Rect2i()
 		overlay.ghosts = []
 		overlay.ghost_result = null
 		overlay.marquee = Rect2()
@@ -890,6 +964,40 @@ func cancel() -> bool:
 
 # --- place tool ---------------------------------------------------------------
 
+func _paint_to(t: Vector2i) -> void:
+	## Paints every tile between the last one and `t` along a 4-connected line: a quick
+	## stroke leaves no gaps, and a diagonal one is a staircase whose pieces share an
+	## edge (paths, ditches and fences join; corners alone don't connect).
+	if _paint_last.x == -99999:
+		_paint_at(t)
+	else:
+		for tt in line4(_paint_last, t):
+			_paint_at(tt)
+	_paint_last = t
+
+
+static func line4(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+	## Tiles from a (exclusive) to b (inclusive), one axis step at a time, staying
+	## as close as possible to the straight line.
+	var out: Array[Vector2i] = []
+	var dx := absi(b.x - a.x)
+	var dy := absi(b.y - a.y)
+	var sx := signi(b.x - a.x)
+	var sy := signi(b.y - a.y)
+	var p := a
+	var ix := 0
+	var iy := 0
+	while ix < dx or iy < dy:
+		if iy >= dy or (ix < dx and (0.5 + ix) * dy < (0.5 + iy) * dx):
+			p.x += sx
+			ix += 1
+		else:
+			p.y += sy
+			iy += 1
+		out.append(p)
+	return out
+
+
 func _paint_at(t: Vector2i) -> void:
 	var item := session.db.get_item(session.active_item)
 	if item == null:
@@ -915,6 +1023,7 @@ func _paint_at(t: Vector2i) -> void:
 	var gs: Array = []
 	for po: PlacedObject in _paint_objs:
 		gs.append({"item": item, "origin": po.origin, "flipped": po.flipped, "variant": po.variant})
+	Connections.ghost_masks(session.layout, session.db, gs)   # the stroke shows joined
 	overlay.ghosts = gs
 	overlay.ghost_result = null
 	overlay.cursor_text = "%d × %s%s" % [_paint_objs.size(), item.name, cost_text(item.id, _paint_objs.size())]
@@ -948,6 +1057,7 @@ func cost_text(item_id: String, count: int) -> String:
 
 
 func _commit_paint() -> void:
+	_paint_last = Vector2i(-99999, -99999)
 	if _paint_objs.is_empty():
 		return
 	var item := session.db.get_item(session.active_item)
@@ -955,6 +1065,18 @@ func _commit_paint() -> void:
 	App.settings.push_recent("recent_items", item.id)
 	_paint_objs = []
 	overlay.ghosts = []
+
+
+func _preview_scatter(t: Vector2i) -> void:
+	var area := Iso.rect_from_corners(_press_tile, t)
+	var gs: Array = []
+	for e: Dictionary in session.scatter_plan(area):
+		gs.append({"item": e["item"], "origin": e["origin"], "flipped": e["flipped"], "variant": ""})
+	overlay.ghosts = gs
+	overlay.ghost_result = null
+	overlay.marquee = Rect2()
+	overlay.scatter_area = area
+	overlay.cursor_text = "Scatter %d × %d tiles · %d objects · density %d%%" % [area.size.x, area.size.y, gs.size(), int(session.scatter_density * 100)]
 
 
 func _multi_origins(item: ItemDef, t: Vector2i) -> Array:
@@ -1029,6 +1151,49 @@ func _commit_multi(t: Vector2i) -> void:
 	App.settings.push_recent("recent_items", item.id)
 	if skipped > 0:
 		session.message.emit("Placed %d, skipped %d blocked spot%s" % [objs.size(), skipped, "" if skipped == 1 else "s"], "info")
+
+
+func _stamp_try(t: Vector2i) -> void:
+	## Paste stroke: a copy centred on tile t, if it fits and doesn't overlap the copies
+	## already in the stroke.
+	var size := session.clipboard_size()
+	var at := t - Vector2i((size.x - 1) / 2, (size.y - 1) / 2)
+	var rects: Array = []
+	var zones: Array = []
+	for c in session.clipboard:
+		var r := Rect2i(at + (c["offset"] as Vector2i), c["size"])
+		for q: Rect2i in _stamp_rects:
+			if q.intersects(r):
+				return
+		rects.append(r)
+		zones.append(session.layout.zone_items.has(str(c["item"])))
+	if not PlacementRules.check_stamp(session.layout, session.map, rects, {}, zones).ok:
+		return
+	_stamp_ats.append(at)
+	_stamp_rects.append_array(rects)
+
+
+func _preview_stamps() -> void:
+	var gs: Array = []
+	for at: Vector2i in _stamp_ats:
+		for c in session.clipboard:
+			gs.append({"item": session.db.get_item(c["item"]), "origin": at + (c["offset"] as Vector2i), "flipped": c["flipped"], "variant": c["variant"]})
+	Connections.ghost_masks(session.layout, session.db, gs)
+	overlay.ghosts = gs
+	overlay.ghost_result = null
+	overlay.cursor_text = "Paste %d cop%s" % [_stamp_ats.size(), "y" if _stamp_ats.size() == 1 else "ies"]
+
+
+func _commit_stamp_stroke() -> void:
+	var objs: Array = []
+	for at: Vector2i in _stamp_ats:
+		objs.append_array(session.clipboard_objects(at))
+	overlay.ghosts = []
+	if objs.is_empty():
+		return
+	var uids := session.place_objects(objs, "Paste %d copies" % _stamp_ats.size())
+	session.select(uids, false, false)
+	_land(uids)
 
 
 func _commit_stamp() -> void:

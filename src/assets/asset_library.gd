@@ -543,6 +543,26 @@ func get_thumbnail(art_key: String, variant: String = "", mask: int = -1) -> Tex
 	return tex
 
 
+func preview_source(art_key: String) -> Dictionary:
+	## The file a colour measurement reads for an art key: the winning pack's thumbnail
+	## (else its image), as {"path": absolute path, "key": cache key (pack, version,
+	## file)}; {} when no pack has the art. For connecting pieces: the isolated piece.
+	for p in packs:
+		var e: Variant = p["sprites"].get(art_key)
+		if not e is Dictionary:
+			continue
+		var entry: Dictionary = _resolve(e, "", -1)[0]
+		var rel := str(entry.get("thumb", ""))
+		if rel.is_empty():
+			rel = str(entry.get("file", ""))
+		if rel.is_empty():
+			return {}
+		var path := str(p["base"]).path_join(rel)
+		return {"path": ProjectSettings.globalize_path(path) if path.begins_with("user://") or path.begins_with("res://") else path,
+			"res": path, "key": "%s|%s|%s" % [p["id"], p.get("version", ""), rel]}
+	return {}
+
+
 func connection_masks(art_key: String) -> Dictionary:
 	for p in packs:
 		var e: Variant = p["sprites"].get(art_key)

@@ -11,6 +11,7 @@ var flipped: bool = false
 var variant: String = ""
 var planned: bool = false              ## future-planning ghost (not yet owned/unlocked)
 var locked: bool = false               ## protected from accidental edits
+var hidden: bool = false               ## not drawn (a view aid: its footprint outline stays, clickable)
 var group_id: int = 0
 var note: String = ""
 var missing: bool = false              ## item id unknown to the current database
@@ -31,6 +32,7 @@ func duplicate_obj() -> PlacedObject:
 	o.variant = variant
 	o.planned = planned
 	o.locked = locked
+	o.hidden = hidden
 	o.group_id = group_id
 	o.note = note
 	o.missing = missing
@@ -50,12 +52,13 @@ func to_dict() -> Dictionary:
 	if not variant.is_empty(): d["variant"] = variant
 	if planned: d["planned"] = true
 	if locked: d["locked"] = true
+	if hidden: d["hidden"] = true
 	if group_id != 0: d["group"] = group_id
 	if not note.is_empty(): d["note"] = note
 	return d
 
 
-const KNOWN_KEYS := ["uid", "item", "x", "y", "w", "h", "flip", "variant", "planned", "locked", "group", "note"]
+const KNOWN_KEYS := ["uid", "item", "x", "y", "w", "h", "flip", "variant", "planned", "locked", "hidden", "group", "note"]
 
 
 static func from_dict(d: Dictionary) -> PlacedObject:
@@ -68,6 +71,7 @@ static func from_dict(d: Dictionary) -> PlacedObject:
 	o.variant = str(d.get("variant", ""))
 	o.planned = bool(d.get("planned", false))
 	o.locked = bool(d.get("locked", false))
+	o.hidden = bool(d.get("hidden", false))
 	o.group_id = int(d.get("group", 0))
 	o.note = str(d.get("note", ""))
 	for k in d.keys():

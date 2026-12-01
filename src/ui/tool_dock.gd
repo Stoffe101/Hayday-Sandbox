@@ -15,6 +15,7 @@ const TOOLS := [
 	["land", "map", "Land: lock / unlock plots", "M"],
 	["annotate", "sticky-note", "Notes & areas: click for a note, drag for a planning area", "N"],
 	["pan", "hand", "Pan (or hold Space / middle mouse)", "D"],
+	["measure", "ruler", "Ruler: drag to measure in tiles; hover to see the free ground around a tile", "U"],
 ]
 
 var _btns: Dictionary = {}

@@ -19,6 +19,7 @@ const DEFAULTS := {
 	"autosave_minutes": 2,
 	"map_id": "hayday_farm",
 	"favorites": [],
+	"favorite_folders": [],     ## [{id, name, items}] — FavoriteFolders; starred items in none = Unsorted
 	"recent_items": [],
 	"recent_layouts": [],
 	"last_layout": "",
@@ -82,6 +83,7 @@ func load_settings() -> void:
 			if typeof(v) == typeof(DEFAULTS[k]) or (DEFAULTS[k] is float and v is int):
 				values[k] = v
 	values["default_farm_level"] = clampi(int(values["default_farm_level"]), LEVEL_MIN, LEVEL_MAX)
+	values["favorite_folders"] = FavoriteFolders.normalize(values["favorites"], values["favorite_folders"])
 
 
 func save_settings() -> void:
@@ -131,10 +133,63 @@ func toggle_favorite(item_id: String) -> bool:
 	if on:
 		f.append(item_id)
 	else:
-		f.erase(item_id)
+		FavoriteFolders.unstar(f, values["favorite_folders"], item_id)
 	save_settings()
 	changed.emit("favorites")
 	return on
+
+
+# --- favourite folders (FavoriteFolders) -----------------------------------------
+
+func fav_folders() -> Array:
+	return values["favorite_folders"]
+
+
+func favorite_folder_of(item_id: String) -> String:
+	return FavoriteFolders.folder_of(values["favorite_folders"], item_id)
+
+
+func favorites_in(view: String) -> Array:
+	return FavoriteFolders.items_in(values["favorites"], values["favorite_folders"], view)
+
+
+func set_favorite_folder(item_id: String, folder_id: String) -> bool:
+	## Stars the item and files it ("" / FavoriteFolders.UNSORTED = no folder).
+	var ok := FavoriteFolders.set_folder(values["favorites"], values["favorite_folders"], item_id, folder_id)
+	if ok:
+		_favorites_changed()
+	return ok
+
+
+func unstar(item_id: String) -> void:
+	FavoriteFolders.unstar(values["favorites"], values["favorite_folders"], item_id)
+	_favorites_changed()
+
+
+func add_fav_folder(name: String) -> String:
+	var id := FavoriteFolders.add_folder(values["favorite_folders"], name)
+	_favorites_changed()
+	return id
+
+
+func rename_fav_folder(folder_id: String, name: String) -> void:
+	if FavoriteFolders.rename_folder(values["favorite_folders"], folder_id, name):
+		_favorites_changed()
+
+
+func delete_fav_folder(folder_id: String) -> void:
+	if FavoriteFolders.delete_folder(values["favorite_folders"], folder_id):
+		_favorites_changed()
+
+
+func move_fav_folder(folder_id: String, delta: int) -> void:
+	if FavoriteFolders.move_folder(values["favorite_folders"], folder_id, delta):
+		_favorites_changed()
+
+
+func _favorites_changed() -> void:
+	save_settings()
+	changed.emit("favorites")
 
 
 func push_recent(key: String, value: String, limit: int = 24) -> void:

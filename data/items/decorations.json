@@ -6782,7 +6782,7 @@
    "sources": [
     "https://hayday.fandom.com/ru/wiki/%D0%9B%D0%B5%D1%81%D0%BD%D0%B0%D1%8F_%D0%B4%D0%BE%D1%80%D0%BE%D0%B6%D0%BA%D0%B0"
    ],
-   "notes": "ru level=0 (town decoration / no farm level gate); requires reputation level 3; unlocked by sanctuary animal: Детёныш гигантской панды; sanctuary tab; obtained via: shop; added: Summer update 2026; en list: Sanctuary cost '27,500 [coin]'"
+   "notes": "ru level=0 (town decoration / no farm level gate); requires reputation level 3; unlocked by sanctuary animal: Giant panda cub (translated); sanctuary tab; obtained via: shop; added: Summer update 2026; en list: Sanctuary cost '27,500 [coin]'"
   },
   {
    "id": "fox_statue",
@@ -17828,7 +17828,7 @@
    "sources": [
     "https://hayday.fandom.com/ru/wiki/%D0%A2%D1%80%D0%BE%D0%BF%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B9_%D0%BF%D0%B8%D1%80"
    ],
-   "notes": "English name from en-wiki list (matched by game id); game_id=Tropical feast; ru level=0 (town decoration / no farm level gate); requires reputation level 3; unlocked by sanctuary animal: Детёныш рыжей капибары; sanctuary tab; obtained via: shop; added: Autumn update 2025; en list: Sanctuary cost '5 [greenv] 3 [purplev]'"
+   "notes": "English name from en-wiki list (matched by game id); game_id=Tropical feast; ru level=0 (town decoration / no farm level gate); requires reputation level 3; unlocked by sanctuary animal: Ginger capybara cub (translated); sanctuary tab; obtained via: shop; added: Autumn update 2025; en list: Sanctuary cost '5 [greenv] 3 [purplev]'"
   },
   {
    "id": "tropical_flamingo",
@@ -18223,8 +18223,8 @@
     "https://hayday.fandom.com/ru/wiki/%D0%A2%D0%BE%D0%BF%D0%B8%D0%B0%D1%80%D0%B8%D0%B9_%D0%94%D0%BD%D1%8F_%D0%B2%D1%81%D0%B5%D1%85_%D0%B2%D0%BB%D1%8E%D0%B1%D0%BB%D1%91%D0%BD%D0%BD%D1%8B%D1%85"
    ],
    "notes": "level 1 = no level gate recorded (non-shop item); obtained via: currency-shop offer, other; added: Winter update 2025",
-   "tags": [
-    "ru: Топиарий Дня всех влюблённых"
+   "aliases": [
+    "Топиарий Дня всех влюблённых"
    ]
   },
   {
@@ -18248,8 +18248,8 @@
     "https://hayday.fandom.com/ru/wiki/%D0%92%D0%B0%D0%B7%D0%BE%D0%BD_%D0%94%D0%BD%D1%8F_%D0%B2%D1%81%D0%B5%D1%85_%D0%B2%D0%BB%D1%8E%D0%B1%D0%BB%D1%91%D0%BD%D0%BD%D1%8B%D1%85"
    ],
    "notes": "level 1 = no level gate recorded (non-shop item); obtained via: other; added: Winter update 2025",
-   "tags": [
-    "ru: Вазон Дня всех влюблённых"
+   "aliases": [
+    "Вазон Дня всех влюблённых"
    ]
   },
   {
@@ -18601,7 +18601,7 @@
    "sources": [
     "https://hayday.fandom.com/ru/wiki/%D0%A5%D0%BE%D0%BB%D0%BC_%D0%B2%D0%BE%D0%B4%D1%8F%D0%BD%D0%BE%D0%B9_%D0%B0%D0%B3%D0%B0%D0%BC%D1%8B"
    ],
-   "notes": "English name from en-wiki list (matched by game id); game_id=Water dragon steps; ru level=0 (town decoration / no farm level gate); requires reputation level 3; unlocked by sanctuary animal: Гигантская панда; sanctuary tab; obtained via: shop; added: Summer update 2026; en list: Sanctuary cost '5 [goldv] 3 [purplev]'"
+   "notes": "English name from en-wiki list (matched by game id); game_id=Water dragon steps; ru level=0 (town decoration / no farm level gate); requires reputation level 3; unlocked by sanctuary animal: Giant panda (translated); sanctuary tab; obtained via: shop; added: Summer update 2026; en list: Sanctuary cost '5 [goldv] 3 [purplev]'"
   },
   {
    "id": "water_pump",

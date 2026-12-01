@@ -73,6 +73,11 @@ var aliases: PackedStringArray = PackedStringArray()
 var source_file: String = ""
 ## Lower-cased text used for catalogue search.
 var search_text: String = ""
+## Search words derived from name / category / season (ItemKeywords.for_item) and the
+## colour families measured from the installed art (ColorIndex; empty until measured).
+var keywords: PackedStringArray = PackedStringArray()
+var colors: PackedStringArray = PackedStringArray()
+var color_share: Dictionary = {}    ## family -> share of the art (0..1), for ranking
 
 
 static func is_english_name(s: String) -> bool:
@@ -176,7 +181,22 @@ static func from_dict(d: Dictionary, errors: Array) -> ItemDef:
 func rebuild_search_text() -> void:
 	# The public name too (when a pack renamed the item) and the aliases, so every name finds it.
 	var alt := public_name if public_name != name else ""
-	search_text = (" ".join([name, alt, id.replace("_", " "), category, " ".join(tags), season, " ".join(aliases)])).to_lower()
+	keywords = ItemKeywords.for_item(self)
+	search_text = (" ".join([name, alt, id.replace("_", " "), category, " ".join(tags), season, " ".join(aliases),
+		" ".join(keywords), " ".join(colors)])).to_lower()
+
+
+func color_score(family: String) -> float:
+	## How strongly the item is that colour: the measured share of its art, a little
+	## for a name that says so ("golden" → yellow), 0 otherwise.
+	if color_share.has(family):
+		return float(color_share[family])
+	return 0.1 if has_color(family) else 0.0
+
+
+func has_color(family: String) -> bool:
+	## Measured from the art, or said by the name ("golden" → yellow).
+	return family in colors or family in keywords or family in ItemKeywords.words_of(name)
 
 
 func size_for(flipped: bool) -> Vector2i:

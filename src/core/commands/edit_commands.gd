@@ -292,6 +292,34 @@ class SetMeta extends Command:
 		return _old == _new
 
 
+class SetGroupName extends Command:
+	## Names a group (layout.groups[id].name). Members are untouched.
+	var _gid: int
+	var _old: String
+	var _new: String
+
+	func _init(gid: int, old_name: String, new_name: String, text: String = "Rename group") -> void:
+		_gid = gid
+		_old = old_name
+		_new = new_name
+		label = text
+
+	func do(layout: FarmLayout) -> void:
+		_apply(layout, _new)
+
+	func undo(layout: FarmLayout) -> void:
+		_apply(layout, _old)
+
+	func _apply(layout: FarmLayout, name: String) -> void:
+		var g: Dictionary = layout.groups.get(_gid, {})
+		g["name"] = name
+		layout.groups[_gid] = g
+		layout.meta_changed.emit()
+
+	func is_noop() -> bool:
+		return _old == _new
+
+
 class SetReference extends Command:
 	## Replaces the screenshot-reference settings. An empty dictionary = no reference.
 	var _old: Dictionary

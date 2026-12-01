@@ -79,6 +79,7 @@ var _anim_clock := 0.0             ## seconds; the single clock every animation 
 var _anim: Dictionary = {}         ## id -> Vis of sprites that have an animation
 var _theme := ""                   ## world theme the object sprites were last drawn with
 var _mask_override := {}           ## uid -> connection shape drawn while pieces are dragged
+var _uhidden := {}                 ## uid -> true: hidden by the user (not drawn; picked by footprint only)
 var _anim_stats := {"ticked": 0, "frame_updates": 0}
 var _add_mat: CanvasItemMaterial   ## shared additive material of the glow layers
 var _stats := {"last_flush": "none", "last_flush_ms": 0.0, "full": 0, "incremental": 0,
@@ -218,11 +219,12 @@ func _create(o: PlacedObject) -> void:
 
 
 func _connection_mask(o: PlacedObject, it: ItemDef) -> int:
+	## The connection shape to draw: the real neighbours (or the drag preview's), as
+	## the piece for the mirrored sides when the piece is drawn mirrored.
 	if it == null or it.connect_group.is_empty():
 		return -1
-	if _mask_override.has(o.uid):
-		return _mask_override[o.uid]
-	return Connections.mask_for(layout, db, o)
+	var m: int = _mask_override[o.uid] if _mask_override.has(o.uid) else Connections.mask_for(layout, db, o)
+	return Connections.mirror_mask(m) if (o.flipped and it.flippable) else m
 
 
 func set_preview_masks(masks: Dictionary) -> void:
@@ -244,12 +246,15 @@ func preview_mask_of(uid: int) -> int:
 
 
 func drawn_mask_of(uid: int) -> int:
-	## The connection shape `uid` is drawn with right now (-1: not a connecting piece).
-	if _mask_override.has(uid):
-		return _mask_override[uid]
+	## The neighbours `uid` is drawn joined to right now (-1: not a connecting piece);
+	## for a mirrored piece, after the mirroring.
 	var o := layout.get_obj(uid) if layout else null
 	var it := db.get_item(o.item_id) if o else null
-	return _connection_mask(o, it) if it else -1
+	if it == null or it.connect_group.is_empty():
+		return -1
+	if _mask_override.has(uid):
+		return _mask_override[uid]
+	return Connections.mask_for(layout, db, o)
 
 
 func _redraw_uid(u: int) -> void:
@@ -428,7 +433,11 @@ func _apply_modulate(v: Vis, o: PlacedObject) -> void:
 		if lstate == ObjectLayers.DIM:
 			m.a *= DIM_ALPHA
 	RenderingServer.canvas_item_set_modulate(v.ci, m)
-	var visible := not _hidden.has(o.uid) and lstate != ObjectLayers.HIDE
+	if o.hidden:
+		_uhidden[o.uid] = true
+	else:
+		_uhidden.erase(o.uid)
+	var visible := not _hidden.has(o.uid) and lstate != ObjectLayers.HIDE and not o.hidden
 	RenderingServer.canvas_item_set_visible(v.ci, visible)
 	if v.sci.is_valid():
 		RenderingServer.canvas_item_set_visible(v.sci, visible and not o.planned and lstate != ObjectLayers.DIM)
@@ -594,6 +603,10 @@ func set_layer_states(states: Dictionary) -> void:
 
 func layer_states() -> Dictionary:
 	return _layer_states.duplicate()
+
+
+func is_user_hidden(uid: int) -> bool:
+	return _uhidden.has(uid)
 
 
 func is_layer_hidden(uid: int) -> bool:
@@ -1379,7 +1392,7 @@ func pick(world_pos: Vector2, include_hidden: bool = false) -> int:
 	var up: Dictionary = _order.seq.label
 	var fl: Dictionary = _flat_order.seq.label
 	for u: int in _spatial.get(k, []):
-		if u <= 0 or (not include_hidden and _hidden.has(u)) or _lhidden.has(u):
+		if u <= 0 or (not include_hidden and _hidden.has(u)) or _lhidden.has(u) or _uhidden.has(u):
 			continue
 		var v: Vis = _vis.get(u)
 		if v == null or not v.bounds.has_point(world_pos):
@@ -1429,7 +1442,7 @@ func pick_any(world_pos: Vector2, include_hidden: bool = false) -> Dictionary:
 		if v == null or not v.bounds.has_point(world_pos):
 			continue
 		if id > 0:
-			if (not include_hidden and _hidden.has(id)) or _lhidden.has(id):
+			if (not include_hidden and _hidden.has(id)) or _lhidden.has(id) or _uhidden.has(id):
 				continue
 		elif not v.selectable or not v.visible:
 			continue
@@ -1469,7 +1482,7 @@ func pick_all(world_pos: Vector2, include_hidden: bool = false) -> Array:
 		if v == null or not v.bounds.has_point(world_pos):
 			continue
 		if id > 0:
-			if (not include_hidden and _hidden.has(id)) or _lhidden.has(id):
+			if (not include_hidden and _hidden.has(id)) or _lhidden.has(id) or _uhidden.has(id):
 				continue
 		elif not v.selectable or not v.visible:
 			continue

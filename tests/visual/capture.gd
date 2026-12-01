@@ -25,11 +25,11 @@ const ALL := ["overview", "place_valid", "place_invalid", "selection", "search",
 	"terrain_pack_fg", "terrain_pack_blend", "terrain_pack_zoomout",
 	"plan_budget", "plan_areas", "plan_phases", "plan_heatmap", "plan_shop", "plan_build", "plan_guide", "plan_accuracy",
 	"plan_minimap", "plan_layers", "plan_compare", "plan_ready", "game_data", "game_data_review", "object_glow",
-	"tile_drag", "tile_select", "budget_breakdown", "area_drag", "area_blocked"]
+	"tile_drag", "tile_select", "budget_breakdown", "area_drag", "area_blocked", "catalog_keys"]
 ## Not part of "all": only meaningful with a real pack / --open layout.
 const EXTRA := ["export2x", "export_objects", "at_<x>_<y>_<zoom>", "anim_perf", "wz_<item id>", "anim_farm_perf",
 	"camera_perf", "drag_perf", "ghost_art", "fence_junctions", "junctions_<id+id…>", "rot_<item id>_<0|1>",
-	"conndrag_<item id>", "search_<words_with_underscores>"]
+	"conndrag_<item id>", "search_<words_with_underscores>", "color_<family>", "rotfence_<item id>", "feat_<group|hidden|fit|scatter|ruler|budget|favs>"]
 ## Asset scenarios install a synthetic pack generated from the built-in
 ## placeholders (never real artwork); it is removed again before the next scenario.
 const SyntheticPack := preload("res://tests/fixtures/synthetic_pack.gd")
@@ -612,6 +612,205 @@ func _fence_junctions(items: Array = ["fence", "hedge", "cobblestone_path"]) -> 
 	main._update_view_rect()
 	main.camera.fit_world_rect(box.grow_individual(0, 120, 0, 0), 30.0)
 	await _frames(8)
+	return true
+
+
+func _push_click(p: Vector2) -> void:
+	for down in [true, false]:
+		var b := InputEventMouseButton.new()
+		b.position = p
+		b.global_position = p
+		b.button_index = MOUSE_BUTTON_LEFT
+		b.pressed = down
+		b.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		get_viewport().push_input(b)
+
+
+func _push_key(code: Key, unicode: int = 0) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.physical_keycode = code
+		e.unicode = unicode
+		e.pressed = down
+		get_viewport().push_input(e)
+
+
+func _catalog_keys() -> bool:
+	## Real window (extra scenario catalog_keys): pick a catalogue tile with a click, click
+	## the farm, press R and an arrow key: the picked item must stay; Esc, then a click on the
+	## same tile must pick it again. Prints "CATKEYS ..."; FAIL when the item changed.
+	var s = _session()
+	var cat = main.catalog
+	main.set_catalog_expanded(true)
+	cat._search.text = "berry bush"
+	cat.refresh()
+	await _frames(6)
+	var idx: int = cat._ids.find("blackberry_bush")
+	if idx < 0:
+		print("FAIL catalog_keys: no Blackberry bush tile")
+		return false
+	var r: Rect2 = cat._list.get_item_rect(idx)
+	var p: Vector2 = cat._list.get_global_transform_with_canvas() * r.get_center()
+	_push_click(p)
+	await _frames(3)
+	var fo = get_viewport().gui_get_focus_owner()
+	var picked := str(s.active_item)
+	var farm: Vector2 = main.camera.world_to_screen(Iso.tile_center(Vector2i(20, 20)))
+	var mv := InputEventMouseMotion.new()
+	mv.position = farm
+	mv.global_position = farm
+	get_viewport().push_input(mv)
+	await _frames(2)
+	var fo2 = get_viewport().gui_get_focus_owner()
+	_push_key(KEY_R, 114)
+	await _frames(2)
+	var after_r := str(s.active_item)
+	_push_key(KEY_RIGHT)
+	await _frames(2)
+	var after_arrow := str(s.active_item)
+	_push_key(KEY_ESCAPE)
+	await _frames(2)
+	var tool_after_esc := str(s.tool)
+	_push_click(p)
+	await _frames(3)
+	var repick := "%s/%s" % [s.active_item, s.tool]
+	print("CATKEYS picked=%s focus=%s focus_over_farm=%s after_R=%s after_arrow=%s esc_tool=%s repick=%s" % [picked,
+		fo.get_class() if fo else "none", fo2.get_class() if fo2 else "none", after_r, after_arrow, tool_after_esc, repick])
+	var ok: bool = picked == "blackberry_bush" and after_r == picked and after_arrow == picked and repick == "blackberry_bush/place"
+	if not ok:
+		print("FAIL catalog_keys: the picked item changed or could not be picked again")
+	cat._search.text = ""
+	cat.refresh()
+	await _frames(4)
+	return ok
+
+
+func _feature_shot(what: String) -> bool:
+	## feat_*: the editor features of the request after the game-accuracy pass, staged on
+	## the open layout (use --open with the private QA layout). Prints "FEAT <what> …".
+	var s = _session()
+	var objs: Array = s.layout.objects.values()
+	var first := func(id: String) -> PlacedObject:
+		for o: PlacedObject in objs:
+			if o.item_id == id:
+				return o
+		return null
+	main.camera.smooth = false
+	match what:
+		"group":
+			var b: PlacedObject = first.call("park_bench")
+			if b == null or b.group_id == 0:
+				print("FAIL feat_group: no grouped bench in the layout")
+				return false
+			s.rename_group(b.group_id, "Front garden")
+			_undo_after += 1
+			s.select([b.uid], false, false)   # one member picked out of its group
+			main.inspector.show_tab(0)
+			main.camera.set_zoom_level(1.6)
+			main.camera.center_on(Iso.tile_center(b.origin))
+		"hidden":
+			var w: PlacedObject = first.call("windmill")
+			var trees: Array = objs.filter(func(o): return o.item_id in ["apple_tree", "cherry_tree"])
+			var uids: Array = trees.map(func(o): return o.uid)
+			if w:
+				uids.append(w.uid)
+			s.select(uids, false, false)
+			s.set_hidden_selection(true)
+			_undo_after += 1
+			s.clear_selection()
+			main.refresh_hidden_outlines()
+			main.camera.set_zoom_level(1.2)
+			main.camera.center_on(Iso.tile_center(trees[0].origin if not trees.is_empty() else Vector2i(40, 10)))
+			print("FEAT hidden %d objects, outlines %d" % [uids.size(), main.overlay.hidden_rects.size()])
+		"fit":
+			main._on_item_chosen("bakery")
+			main.toggle_fit()
+			main.camera.set_zoom_level(0.6)
+			main.camera.center_on(Iso.tile_center(Vector2i(40, 20)))
+			print("FEAT fit bakery %d tiles" % main.overlay.fit_tiles.size())
+		"scatter":
+			main._on_item_chosen("apple_tree")
+			main._on_inspector_action("brush", "scatter")
+			main._on_inspector_action("scatter_add", "raspberry_bush")
+			main._on_inspector_action("scatter_add", "daisies")
+			s.scatter_density = 0.45
+			var o := _free_rect(Vector2i(9, 7), Vector2i(60, 40))
+			var n: int = s.scatter_place(Rect2i(o, Vector2i(9, 7)))
+			_undo_after += 1
+			main.camera.set_zoom_level(1.4)
+			main.camera.center_on(Iso.tile_center(o + Vector2i(4, 3)))
+			print("FEAT scatter %d objects" % n)
+		"ruler":
+			s.set_tool("measure")
+			var a := Vector2i(35, 20)
+			main.overlay.measure = [a, a + Vector2i(6, 3)]
+			main.overlay.measure_text = EditorOverlay.measure_label(a, a + Vector2i(6, 3))
+			main.camera.set_zoom_level(1.4)
+			main.camera.center_on(Iso.tile_center(a + Vector2i(3, 2)))
+		"budget":
+			var p: Dictionary = s.layout.profile.duplicate(true)
+			p["budget_coins"] = 50000
+			s.execute(EditCommands.SetProfile.new(s.layout.profile, p, "Set budget limit"))
+			_undo_after += 1
+			_app().plan_ctx.set_mode(BudgetEngine.MODE_DESIGN)
+			main.budget.refresh()
+			print("FEAT budget %s" % main.budget._limit_note.text)
+		"favs":
+			var env: String = _app().settings.add_fav_folder("Environment")
+			for id in ["apple_tree", "cherry_tree", "raspberry_bush", "daisies"]:
+				_app().settings.set_favorite_folder(id, env)
+			_app().settings.set_favorite_folder("park_bench", FavoriteFolders.UNSORTED)
+			main.set_catalog_expanded(true)
+			main.catalog._on_rail("scope:favorites")
+			main.catalog.set_fav_view(env)
+		_:
+			print("FAIL feat: unknown %s" % what)
+			return false
+	await _frames(12)
+	return true
+
+
+func _rotated_fence(item_id: String) -> bool:
+	## rotfence_<item id>: a ring and a cross of a connecting item, every other piece
+	## rotated (mirrored): they must still look joined. Prints "ROTFENCE <item> rotated=N".
+	var s = _session()
+	var it: ItemDef = s.db.get_item(item_id)
+	if it == null or it.connect_group.is_empty():
+		print("FAIL rotfence: %s is not a connecting item" % item_id)
+		return false
+	var o := _free_rect(Vector2i(12, 7), Vector2i(26, 24))
+	if o.x == -9999:
+		print("FAIL rotfence: no room")
+		return false
+	var tiles: Array = []
+	for x in range(1, 7):
+		tiles.append(o + Vector2i(x, 1))
+		tiles.append(o + Vector2i(x, 5))
+	for y in range(2, 5):
+		tiles.append(o + Vector2i(1, y))
+		tiles.append(o + Vector2i(6, y))
+	var c := o + Vector2i(9, 3)
+	for d: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		tiles.append(c + d)
+	var objs: Array = []
+	var n := 0
+	for i in tiles.size():
+		var po: PlacedObject = s.make_object(it, tiles[i])
+		if i % 2 == 0 and it.flippable:
+			po.flipped = true
+			po.size = it.size_for(true)
+			n += 1
+		objs.append(po)
+	s.place_objects(objs, "capture rotfence")
+	_undo_after += 1
+	main.camera.smooth = false
+	main.camera.set_zoom_level(2.2)
+	main.camera.zoom = Vector2(2.2, 2.2)
+	main.camera.target_zoom = 2.2
+	main.camera.center_on(Iso.tile_center(o + Vector2i(5, 3)))
+	print("ROTFENCE %s rotated=%d of %d" % [item_id, n, tiles.size()])
+	await _frames(10)
 	return true
 
 
@@ -1354,15 +1553,30 @@ func _scenario(sc: String) -> bool:
 	if sc.begins_with("junctions_"):
 		var ok_j: bool = await _fence_junctions(Array(sc.substr(10).split("+", false)))
 		return ok_j
+	if sc.begins_with("rotfence_"):
+		var ok_rf: bool = await _rotated_fence(sc.substr(9))
+		return ok_rf
 	if sc.begins_with("rot_"):
 		var ok_r: bool = await _rotation_shot(sc.substr(4))
 		return ok_r
 	if sc.begins_with("conndrag_"):
 		var ok_c: bool = await _conn_drag(sc.substr(9))
 		return ok_c
-	if sc.begins_with("search_"):
-		main.catalog._search.text = sc.substr(7).replace("_", " ")
-		main.catalog.refresh()
+	if sc.begins_with("feat_"):
+		var ok_f: bool = await _feature_shot(sc.substr(5))
+		return ok_f
+	if sc == "catalog_keys":
+		var ok_k: bool = await _catalog_keys()
+		return ok_k
+	if sc.begins_with("search_") or sc.begins_with("color_"):
+		_app().colors.wait()
+		await _frames(2)
+		if sc.begins_with("color_"):
+			main.catalog.set_color_filter(sc.substr(6))
+		else:
+			main.catalog._search.text = sc.substr(7).replace("_", " ")
+			main.catalog.refresh()
+		print("SEARCH %s → %d items" % [sc, main.catalog._ids.size()])
 		await _frames(30)
 		return true
 	match sc:

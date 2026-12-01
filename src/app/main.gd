@@ -128,6 +128,8 @@ func _ready() -> void:
 	App.map_changed.connect(_on_map_changed)
 	App.art_changed.connect(_on_art_changed)
 	App.settings.changed.connect(_on_setting_changed)
+	if App.colors != null:
+		App.colors.finished.connect(_on_colors_measured)
 	_open_initial()
 	get_tree().root.size_changed.connect(_update_view_rect)
 	call_deferred("_update_view_rect")
@@ -388,6 +390,7 @@ func _build_ui() -> void:
 	budget.open_tab.connect(open_plan)
 	budget.layout_changed.connect(_place_budget)
 	budget.setting.connect(func(k: String, v: Variant): App.settings.set_v(k, v))
+	budget.limit_requested.connect(budget_limit_dialog)
 	minimap = Minimap.new()
 	minimap.name = "Minimap"
 	minimap.visible = false
@@ -422,6 +425,7 @@ func _build_ui() -> void:
 	modal_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(modal_layer)
+	catalog.modal_parent = modal_layer
 	_layout_panels()
 
 
@@ -1050,6 +1054,8 @@ func _on_session_changed() -> void:
 
 
 func _connect_session(s: EditorSession) -> void:
+	refresh_hidden_outlines.call_deferred()
+	overlay.map_size = s.map.size if s.map else Vector2i.ZERO
 	## The session's and its layout's signals -> UI. The lambdas read App.session
 	## instead of capturing `s`: a session whose own signal holds a lambda that
 	## references it would never be freed after switching layouts.
@@ -1059,6 +1065,8 @@ func _connect_session(s: EditorSession) -> void:
 	s.active_item_changed.connect(func():
 		catalog.select_item(App.session.active_item)
 		inspector.queue_rebuild()
+		if _fit_on:
+			refresh_fit()
 		_update_view_rect())
 	s.message.connect(func(t, k): toasts.show_toast(t, k))
 	s.mode_changed.connect(func():
@@ -1373,6 +1381,11 @@ func _on_selection_changed() -> void:
 func _on_tool_changed() -> void:
 	var s := App.session
 	dock.set_tool(s.tool)
+	if s.tool != "measure":
+		overlay.measure = []
+		overlay.measure_hover = []
+	if _fit_on:
+		refresh_fit()
 	if s.tool != "land" and not ground.highlight_plot.is_empty():
 		ground.highlight_plot = ""
 		ground.queue_redraw()
@@ -1393,6 +1406,9 @@ func _on_tool_changed() -> void:
 
 func _on_history_changed() -> void:
 	top_bar.update_state(App.session)
+	refresh_hidden_outlines()
+	if _fit_on:
+		refresh_fit()
 	catalog.redraw_prices()
 	_refresh_issues()
 	inspector.queue_rebuild()
@@ -1519,6 +1535,12 @@ func _on_view_changed() -> void:
 # ---------------------------------------------------------------------------
 
 func _on_canvas_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed:
+		# A click on the farm gives the keyboard back to the farm (a catalogue list or a
+		# button keeps it otherwise); text fields keep theirs.
+		var fo := get_viewport().gui_get_focus_owner()
+		if fo != null and not (fo is LineEdit or fo is TextEdit):
+			fo.release_focus()
 	if _ref_drag and e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			if reference.active_image().is_empty() or bool(reference.active_image().get("locked", false)):
@@ -1596,6 +1618,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_D when ctrl:
 			if _copy(false) > 0:
 				controller.start_stamp()
+		KEY_H when ctrl: toggle_hidden_selection()
+		KEY_W when not ctrl: toggle_fit()
+		KEY_U when not ctrl: s.set_tool("measure")
 		KEY_G when ctrl and k.shift_pressed: s.ungroup_selection()
 		KEY_G when ctrl: s.group_selection()
 		KEY_ESCAPE:
@@ -1611,6 +1636,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_J: toggle_plan()
 		KEY_DELETE, KEY_BACKSPACE: s.delete_selection()
 		KEY_V: s.set_tool("select")
+		KEY_B when k.shift_pressed: toggle_budget_card()
 		KEY_B:
 			if s.active_item.is_empty():
 				App.toast("Pick an item from the catalogue first", "info")
@@ -1623,7 +1649,13 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_D: s.set_tool("pan")
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: _bookmark_key(k, ctrl)
 		KEY_R:
-			if s.tool == "place":
+			if controller.stamp_mode:
+				# Pasting / duplicating: rotate the copy being placed, not the selected original.
+				if s.flip_clipboard() > 0:
+					controller.refresh_hover()
+				else:
+					App.toast("Nothing in the copy can be rotated in the game", "warn")
+			elif s.tool == "place":
 				_inspector_place_flip()
 			else:
 				s.flip_selection()
@@ -1728,11 +1760,17 @@ func _context_menu(screen: Vector2, uid: int) -> void:
 		pm.add_item("Lock / unlock  (L)", 4)
 		pm.add_item("Planned / real  (P)", 5)
 		pm.add_item("Pick this item  (I)", 6)
+		pm.add_item("Favourite…", 8)
+		var oh := s.layout.get_obj(uid)
+		pm.add_item("Show  (Ctrl+H)" if oh and oh.hidden else "Hide  (Ctrl+H)", 9)
 		pm.add_separator()
 		pm.add_item("Delete  (Del)", 7)
 	else:
 		pm.add_item("Paste here  (Ctrl+V)", 10)
 		pm.set_item_disabled(pm.item_count - 1, s.clipboard.is_empty())
+		var nh := s.hidden_uids().size()
+		if nh > 0:
+			pm.add_item("Show all hidden (%d)" % nh, 14)
 		pm.add_item("Select all  (Ctrl+A)", 11)
 		pm.add_item("Fit farm  (F)", 12)
 		pm.add_item("Home: the farmhouse  (Home)", 13)
@@ -1810,10 +1848,13 @@ func _on_context_id(id: int, uid: int) -> void:
 			if o:
 				s.set_active_item(o.item_id)
 		7: s.delete_selection()
+		8: favorite_selection(get_viewport().get_mouse_position())
+		9: toggle_hidden_selection()
 		10: controller.start_stamp()
 		11: select_all_visible()
 		12: _fit()
 		13: go_home()
+		14: s.show_all_hidden()
 
 
 # ---------------------------------------------------------------------------
@@ -1838,6 +1879,7 @@ func _on_top_action(a: String) -> void:
 		"settings": Dialogs.settings(modal_layer, _on_settings_dialog)
 		"assets": _open_asset_manager(_asset_focus_item())
 		"help": Dialogs.help(modal_layer)
+		"budget": toggle_budget_card()
 		"rename":
 			Modal.prompt(modal_layer, "Rename layout", App.session.layout.name, func(t):
 				if not t.strip_edges().is_empty():
@@ -1881,6 +1923,160 @@ func _on_dock_action(a: String) -> void:
 		"grid": _set_view("show_grid", not bool(App.settings.get_v("show_grid")))
 
 
+func refresh_hidden_outlines() -> void:
+	## Hidden objects keep a dashed footprint outline on the ground (click it to select).
+	var rects: Array = []
+	if App.session != null:
+		for o: PlacedObject in App.session.layout.objects.values():
+			if o.hidden:
+				rects.append(o.rect())
+	if rects != overlay.hidden_rects:
+		overlay.hidden_rects = rects
+		overlay.refresh()
+
+
+func toggle_hidden_selection() -> void:
+	## Ctrl+H / Hide in the inspector or right-click menu: hide the selection (whole
+	## groups when a group is selected); if everything selected is hidden, show it.
+	var s := App.session
+	var objs := s.selected_objects()
+	if objs.is_empty():
+		var n := s.hidden_uids().size()
+		if n > 0:
+			App.toast("%d hidden object%s — select one by its dashed outline, or Farm tab › Show all" % [n, "" if n == 1 else "s"], "info")
+		return
+	var all_hidden := objs.all(func(o): return o.hidden)
+	var n2 := s.set_hidden_selection(not all_hidden)
+	if n2 > 0 and not all_hidden:
+		App.toast("Hid %d object%s — their outline stays on the ground; Ctrl+H shows them again" % [n2, "" if n2 == 1 else "s"], "info")
+
+
+var _fit_on := false   ## "where it fits" highlight (W) while placing
+
+
+func toggle_fit() -> void:
+	_fit_on = not _fit_on
+	inspector.fit_shown = _fit_on
+	refresh_fit()
+	inspector.queue_rebuild()
+	if _fit_on:
+		var it := App.db.get_item(App.session.active_item)
+		App.toast(("%s fits on %s green tile%s — click one to place it (W hides them)" % [it.name, UI.fmt_int(overlay.fit_tiles.size()), "" if overlay.fit_tiles.size() == 1 else "s"]) if it and App.session.tool == "place" else "Pick an item first: green tiles show where it fits", "info")
+
+
+func refresh_fit() -> void:
+	## Green tiles: every hover tile where a click would place the picked item. One pass
+	## over the farm's free tiles, then footprint lookups (fast even for a whole farm).
+	var tiles: Array = []
+	var s := App.session
+	var it := s.db.get_item(s.active_item) if s != null else null
+	if _fit_on and it != null and s.tool == "place" and it.can_place():
+		var flipped := s.place_flipped and it.flippable
+		var sz := it.size_for(flipped)
+		var zone := PlacementRules.is_zone_item(it)
+		var w := s.map.size.x
+		var h := s.map.size.y
+		var free := PackedByteArray()
+		free.resize(w * h)
+		for y in h:
+			for x in w:
+				free[y * w + x] = 1 if PlacementRules.check_rect(s.layout, s.map, Rect2i(x, y, 1, 1), {}, true, zone).ok else 0
+		var half := Vector2i((sz.x - 1) / 2, (sz.y - 1) / 2)
+		for y in h:
+			for x in w:
+				var o := Vector2i(x, y) - half
+				if o.x < 0 or o.y < 0 or o.x + sz.x > w or o.y + sz.y > h:
+					continue
+				var ok := true
+				for dy in sz.y:
+					for dx in sz.x:
+						if free[(o.y + dy) * w + o.x + dx] == 0:
+							ok = false
+							break
+					if not ok:
+						break
+				if ok:
+					tiles.append(Vector2i(x, y))
+	overlay.fit_tiles = tiles
+	overlay.refresh()
+
+
+func toggle_budget_card() -> void:
+	## Top-bar wallet button / Shift+B: show or hide the budget card (whole farm unless
+	## something is selected; click its title to pin it to the whole farm).
+	var on := not bool(App.settings.get_v("budget_visible"))
+	App.settings.set_v("budget_visible", on)
+	if on:
+		App.toast("Budget card shown — Shift+B or the wallet button hides it", "info")
+
+
+func budget_limit_dialog() -> Modal:
+	## ⋮ › Set budget limit…: coins / diamonds this design may cost (0 = no limit),
+	## saved in the layout (one undo step).
+	var s := App.session
+	var m := Modal.open(modal_layer, "Budget limit for this design", 420, "wallet")
+	m.body.add_child(UI.label("The budget card shows how much is left, or how far over the whole design is. 0 = no limit.", "Dim", true))
+	var spins := {}
+	for pair in [[Currency.COINS, "budget_coins"], [Currency.DIAMONDS, "budget_diamonds"]]:
+		var row := UI.hbox(8)
+		row.add_child(BudgetWidget.glyph(pair[0], 18))
+		row.add_child(UI.label(Currency.name_of(pair[0])))
+		row.add_child(UI.spacer())
+		var sb := SpinBox.new()
+		sb.min_value = 0
+		sb.max_value = 999999999
+		sb.step = 1
+		sb.value = maxi(0, int(s.layout.profile.get(pair[1], -1)))
+		sb.custom_minimum_size.x = 160
+		row.add_child(sb)
+		spins[pair[1]] = sb
+		m.body.add_child(row)
+	m.add_button("Cancel", "", func(): m.close())
+	m.add_button("Save", "Accent", func():
+		var p := s.layout.profile.duplicate(true)
+		for k in spins:
+			var v := int((spins[k] as SpinBox).value)
+			p[k] = v if v > 0 else -1
+		s.execute(EditCommands.SetProfile.new(s.layout.profile, p, "Set budget limit"))
+		m.close())
+	return m
+
+
+func favorite_selection(at: Vector2) -> PopupMenu:
+	## ☆ Favourite (inspector, right-click menu): stars the selected objects' items.
+	## Without folders it toggles them; with folders a menu asks which one (and offers
+	## "Remove from favourites" when they are all starred). Returns the menu, if any.
+	var ids: Array = []
+	for o: PlacedObject in App.session.selected_objects():
+		if not o.item_id in ids and App.db.get_item(o.item_id) != null:
+			ids.append(o.item_id)
+	if ids.is_empty():
+		return null
+	var favs: Array = App.settings.get_v("favorites")
+	var all_on := ids.all(func(i): return i in favs)
+	var names := ", ".join(ids.slice(0, 3).map(func(i): return App.db.get_item(i).name)) + ("…" if ids.size() > 3 else "")
+	if App.settings.fav_folders().is_empty():
+		for i in ids:
+			if all_on:
+				App.settings.unstar(i)
+			elif not i in favs:
+				App.settings.set_favorite_folder(i, FavoriteFolders.UNSORTED)
+		App.toast(("Removed %s from favourites" if all_on else "★ %s added to favourites") % names, "info")
+		return null
+	var pm := catalog.folder_menu(ids)
+	if all_on:
+		pm.add_separator()
+		pm.add_item("Remove from favourites", 998)
+		pm.id_pressed.connect(func(pid: int):
+			if pid == 998:
+				for i in ids:
+					App.settings.unstar(i))
+	root.add_child(pm)
+	pm.popup_hide.connect(pm.queue_free)
+	pm.popup(Rect2i(Vector2i(at), Vector2i.ZERO))
+	return pm
+
+
 func _inspector_place_flip() -> void:
 	var s := App.session
 	var it := s.db.get_item(s.active_item)
@@ -1888,6 +2084,8 @@ func _inspector_place_flip() -> void:
 		s.place_flipped = not s.place_flipped
 		controller.refresh_hover()
 		inspector.queue_rebuild()
+		if _fit_on:
+			refresh_fit()
 	elif it:
 		App.toast("%s can't be rotated in the game" % it.name, "warn")
 
@@ -1933,8 +2131,39 @@ func _on_inspector_action(a: String, arg: Variant) -> void:
 			inspector.queue_rebuild()
 		"brush":
 			s.brush = arg
+			if arg == "scatter" and s.scatter_mix.is_empty() and not s.active_item.is_empty():
+				s.scatter_mix = [s.active_item]   # the mix starts with the picked item
 			inspector.queue_rebuild()
+		"fit_toggle": toggle_fit()
+		"scatter_add":
+			if not str(arg) in s.scatter_mix:
+				s.scatter_mix.append(str(arg))
+			inspector.queue_rebuild()
+		"scatter_remove":
+			if s.scatter_mix.is_empty():
+				s.scatter_mix = s.scatter_items().map(func(i): return i.id)
+			s.scatter_mix.erase(str(arg))
+			inspector.queue_rebuild()
+		"scatter_density":
+			s.scatter_density = clampf(float(arg), 0.05, 0.9)
+		"scatter_reroll":
+			if s.scatter_reroll() == 0:
+				App.toast("Re-roll works right after a scatter (before other edits)", "info")
 		"flip": s.flip_selection()
+		"favorite": favorite_selection(get_viewport().get_mouse_position())
+		"group_rename":
+			if s.rename_group(int(arg[0]), str(arg[1])):
+				inspector.queue_rebuild()
+		"select_group":
+			s.select_group(int(arg))
+			inspector.show_tab(0)
+		"hide": toggle_hidden_selection()
+		"group_hidden":
+			s.set_group_hidden(int(arg[0]), bool(arg[1]))
+		"show_all_hidden": s.show_all_hidden()
+		"pick_item":
+			_on_item_chosen(str(arg))
+			catalog.select_item(str(arg))
 		"duplicate":
 			if _copy(false) > 0:
 				controller.start_stamp()
@@ -2107,8 +2336,16 @@ func _set_view(key: String, on: bool) -> void:
 	App.settings.set_v(key, on)
 
 
+func _on_colors_measured(_n: int) -> void:
+	if catalog != null and is_instance_valid(catalog):
+		catalog.on_colors_measured()
+
+
 func _on_setting_changed(key: String) -> void:
 	match key:
+		"favorites":
+			if inspector != null and is_instance_valid(inspector):
+				inspector.queue_rebuild()   # the ☆ / ★ Favourite button
 		"show_grid":
 			grid.show_grid = bool(App.settings.get_v(key))
 			dock.set_grid(grid.show_grid)

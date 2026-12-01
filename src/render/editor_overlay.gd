@@ -81,6 +81,11 @@ var drag_result: PlacementRules.Result
 ## Water-decoration zones (Rect2i tiles) drawn while a water decoration is
 ## armed or dragged: the only places it may stand (FarmMap.water_deco_zones).
 var water_zones: Array = []
+var hidden_rects: Array = []        ## footprints of objects the user hid (dashed, clickable)
+var scatter_area := Rect2i()       ## scatter brush: the area being filled
+var measure: Array = []             ## ruler: [from tile, to tile] (empty = none)
+var measure_hover: Array = []       ## ruler hover: [tile, Vector2i(free run along x, along y)]
+var fit_tiles: Array = []           ## "where it fits": tiles a click would place the item on
 const C_WATER_ZONE := Color(0.35, 0.8, 1.0)
 var blocker_uids: Array = []
 var blocker_rects: Array = []
@@ -290,6 +295,19 @@ func _draw() -> void:
 	var lw := 1.0
 	if not water_zones.is_empty():
 		_draw_water_zones()
+	if not fit_tiles.is_empty():
+		_draw_fit()
+	if scatter_area.size != Vector2i.ZERO:
+		_dashed(Iso.footprint_polygon(scatter_area.position, scatter_area.size), Color(0.55, 0.9, 0.5, 0.9))
+	if measure.size() == 2:
+		_draw_measure()
+	elif measure_hover.size() == 2 and measure_hover[1] != Vector2i.ZERO:
+		_draw_free_runs()
+	for r: Rect2i in hidden_rects:
+		var hp := Iso.footprint_polygon(r.position, r.size)
+		draw_colored_polygon(hp, Color(0.85, 0.9, 1.0, 0.16))
+		_outline(hp, Color(0.1, 0.15, 0.25, 0.35), 3.0)
+		_dashed(hp, Color(0.95, 0.97, 1.0, 0.95))
 	if show_annotations:
 		_draw_annotations()
 	_draw_diff()
@@ -388,6 +406,8 @@ func _draw_ghost(g: Dictionary) -> void:
 	var mask := -1
 	if not it.connect_group.is_empty() and g.has("mask"):
 		mask = g["mask"]
+		if flipped and it.flippable:
+			mask = Connections.mirror_mask(mask)   # drawn mirrored (see ObjectRenderer)
 	# The art the object will have once placed (as ObjectRenderer draws it): the
 	# world theme's variant and, when flipped, hand-drawn mirror art unflipped.
 	var variant := str(g.get("variant", ""))
@@ -439,6 +459,68 @@ func _draw_ghost_glows() -> void:
 		_ghost_glow.draw_set_transform(g[1], 0.0, Vector2(-1.0 if g[2] else 1.0, 1.0))
 		_ghost_glow.draw_texture_rect(spr.glow, Rect2(-spr.anchor * spr.scale, spr.glow.get_size() * spr.scale), false, g[3])
 	_ghost_glow.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _draw_fit() -> void:
+	## Green diamonds: every tile a click would place the picked item on. One batched
+	## polygon call per tile (cheap even for a whole farm).
+	var col := Color(0.35, 0.8, 1.0, 0.42)   # light blue: stands out on grass
+	for t: Vector2i in fit_tiles:
+		draw_colored_polygon(Iso.footprint_polygon(t, Vector2i.ONE), col)
+
+
+func _draw_measure() -> void:
+	var a: Vector2i = measure[0]
+	var b: Vector2i = measure[1]
+	var col := Color(1.0, 0.85, 0.3, 0.95)
+	var r := Iso.rect_from_corners(a, b)
+	draw_colored_polygon(Iso.footprint_polygon(r.position, r.size), Color(col.r, col.g, col.b, 0.14))
+	_dashed(Iso.footprint_polygon(r.position, r.size), col)
+	var w := 2.0 / maxf(zoom, 0.05)
+	draw_line(Iso.tile_center(a), Iso.tile_center(b), col, w)
+	for t in [a, b]:
+		draw_colored_polygon(Iso.footprint_polygon(t, Vector2i.ONE), Color(col.r, col.g, col.b, 0.35))
+	var txt := measure_text
+	var font := ThemeDB.fallback_font
+	var fs := int(16.0 / maxf(zoom, 0.05))
+	var p := Iso.tile_center(b) + Vector2(12, -12) / maxf(zoom, 0.05)
+	draw_string_outline(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(4.0 / maxf(zoom, 0.05)), Color(0, 0, 0, 0.8))
+	draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+var measure_text := ""   ## what the ruler shows (measure_label of its two tiles)
+
+
+static func measure_label(a: Vector2i, b: Vector2i) -> String:
+	var r := Iso.rect_from_corners(a, b)
+	if r.size.x == 1 or r.size.y == 1:
+		var n := maxi(r.size.x, r.size.y)
+		return "%d tile%s" % [n, "" if n == 1 else "s"]
+	return "%d × %d tiles" % [r.size.x, r.size.y]
+
+
+func _draw_free_runs() -> void:
+	## Ruler hover: the free ground through the hovered tile along both axes.
+	var t: Vector2i = measure_hover[0]
+	var col := Color(0.45, 0.8, 1.0, 0.25)
+	for axis in [Vector2i(1, 0), Vector2i(0, 1)]:
+		for dir in [1, -1]:
+			var p: Vector2i = t + axis * dir
+			var n := 0
+			while n < 400 and layout and layout.occupancy.at(p) == 0 and Rect2i(Vector2i.ZERO, layout_bounds()).has_point(p):
+				p += axis * dir
+				n += 1
+			if n > 0:
+				var r := Iso.rect_from_corners(t + axis * dir, p - axis * dir)
+				draw_colored_polygon(Iso.footprint_polygon(r.position, r.size), col)
+	draw_colored_polygon(Iso.footprint_polygon(t, Vector2i.ONE), Color(0.45, 0.8, 1.0, 0.5))
+
+
+func layout_bounds() -> Vector2i:
+	return map_size if map_size != Vector2i.ZERO else Vector2i(200, 200)
+
+
+var map_size := Vector2i.ZERO   ## set by main.gd (free-run drawing stops at the map edge)
 
 
 func _dashed(poly: PackedVector2Array, col: Color) -> void:

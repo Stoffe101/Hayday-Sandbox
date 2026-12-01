@@ -166,6 +166,50 @@ func count() -> int:
 ##   include_hidden: bool (default false: landmark duplicates and items of other
 ##   areas such as the Fishing Lake are left out, see ItemDef.is_catalogue_hidden())
 ## sort: "name" | "level" | "size" | "relevance"
+## Keywords too general to say two items are alike.
+const _GENERIC_WORDS := ["decoration", "plant", "nature", "building", "garden", "furniture", "border", "ground",
+	"seasonal", "event", "structure", "production", "machine"]
+
+
+func similar_items(it: ItemDef, limit: int = 8) -> Array[ItemDef]:
+	## Items like `it` to try instead: same size first, then same category, overlapping
+	## colours (measured from the art) and shared descriptive keywords. Only items that
+	## can be placed; never `it` itself.
+	var out: Array[ItemDef] = []
+	if it == null:
+		return out
+	var own := {}
+	for k in it.keywords:
+		if not k in _GENERIC_WORDS and not ItemKeywords.COLORS.has(k):
+			own[k] = true
+	var scored: Array = []
+	for o: ItemDef in ordered:
+		if o == it or o.category == "planning" or o.is_catalogue_hidden() or not o.can_place():
+			continue
+		var score := 0.0
+		if o.footprint == it.footprint or o.footprint == Vector2i(it.footprint.y, it.footprint.x):
+			score += 3.0
+		if o.category == it.category:
+			score += 2.0
+		if o.connect_style != it.connect_style:
+			score -= 3.0   # a fence for a fence, a path for a path
+		for fam in it.color_share:
+			if o.color_share.has(fam):
+				score += minf(float(it.color_share[fam]), float(o.color_share[fam])) * 6.0
+		for k in o.keywords:
+			if own.has(k):
+				score += 1.0
+		if score >= 3.5:
+			scored.append([score, o])
+	scored.sort_custom(func(a, b):
+		if a[0] == b[0]:
+			return a[1].name.naturalnocasecmp_to(b[1].name) < 0
+		return a[0] > b[0])
+	for e in scored.slice(0, limit):
+		out.append(e[1])
+	return out
+
+
 func search(query: String, filters: Dictionary = {}, sort: String = "relevance") -> Array[ItemDef]:
 	var q := query.strip_edges().to_lower()
 	var tokens := q.split(" ", false)
@@ -176,7 +220,13 @@ func search(query: String, filters: Dictionary = {}, sort: String = "relevance")
 	var use_ids := filters.has("ids")
 	var fp: Vector2i = filters.get("footprint", Vector2i.ZERO)
 	var status: String = filters.get("status", "")
+	var color: String = filters.get("color", "")
 	var include_hidden: bool = bool(filters.get("include_hidden", false))
+	# Each query word with the spellings that should find the same things (plural,
+	# synonyms); colour names match whole words only ("red" never matches "shared").
+	var alts: Array = []
+	for t in tokens:
+		alts.append(ItemKeywords.alternatives(t))
 	for it: ItemDef in ordered:
 		if not include_hidden and it.is_catalogue_hidden():
 			continue
@@ -192,13 +242,24 @@ func search(query: String, filters: Dictionary = {}, sort: String = "relevance")
 			continue
 		if status == "unverified" and it.is_footprint_trusted():
 			continue
+		if not color.is_empty() and not it.has_color(color):
+			continue
 		var score := 0
 		if not tokens.is_empty():
 			var ok := true
 			var lname := it.name.to_lower()
-			for t in tokens:
-				var pos := it.search_text.find(t)
-				if pos < 0:
+			var padded := " " + it.search_text + " "
+			for ti in tokens.size():
+				var t: String = tokens[ti]
+				var found := false
+				for a: String in alts[ti]:
+					if ItemKeywords.COLORS.has(a) or a in ["gold", "grey", "gray"]:
+						found = padded.find(" " + a + " ") >= 0
+					else:
+						found = it.search_text.find(a) >= 0
+					if found:
+						break
+				if not found:
 					ok = false
 					break
 				if lname.begins_with(t):
@@ -213,6 +274,11 @@ func search(query: String, filters: Dictionary = {}, sort: String = "relevance")
 				continue
 			if lname == q:
 				score += 100
+			for t in tokens:
+				if ItemKeywords.COLORS.has(t):
+					score += int(it.color_score(t) * 60.0)   # the most yellow first
+		if not color.is_empty():
+			score += int(it.color_score(color) * 100.0)
 		scored.append([score, it])
 	match sort:
 		"name":
@@ -232,7 +298,7 @@ func search(query: String, filters: Dictionary = {}, sort: String = "relevance")
 					return a[1].name.naturalnocasecmp_to(b[1].name) < 0
 				return sa > sb)
 		_:
-			if not tokens.is_empty():
+			if not tokens.is_empty() or not color.is_empty():
 				scored.sort_custom(func(a, b):
 					if a[0] == b[0]:
 						return a[1].name.naturalnocasecmp_to(b[1].name) < 0

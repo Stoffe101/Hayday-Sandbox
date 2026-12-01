@@ -120,6 +120,13 @@ collected under [Pending a real screenshot](#pending-a-real-screenshot-and-how-t
 * **Ditch, creek, canal, minigolf-track and leafy-path pieces can no longer be rotated** (like paths: their shape
   comes from their neighbours). A layout saved while they could be keeps the rotate flag in the file, but they are
   drawn unmirrored with their joined shape.
+* **Colour search is measured, not curated.** Colours come from each item's thumbnail (the share of opaque pixels
+  per colour family); results are ranked by that share, so the clearest matches come first, but items with a little
+  of a colour (a blue roof, yellow straw) appear further down. Pink and purple overlap. Keyword search covers what
+  the names, categories and seasons say; the game's own themes and shop descriptions are not used yet.
+* **Hidden objects are hidden in exported images too** (an export shows what the canvas shows); they still count in
+  the budget and still block their tiles.
+* **Re-roll** only replaces the scatter that was the last edit.
 * **Connection previews of very big drags are approximate.** Dragging more than 120 objects draws outlined ghosts;
   connecting pieces among them keep the shape they had when the drag started (recomputing every shape per pointer
   event cost up to 7 ms at 2,000 pieces). The drop always computes the exact shapes; smaller drags preview them

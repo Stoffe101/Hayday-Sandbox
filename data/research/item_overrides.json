@@ -662,5 +662,16 @@
     "reserve"
    ]
   }
- ]
+ ],
+ "note_translations": {
+  "_about": "Russian text in research notes (sanctuary animal names from the Russian wiki), shown in English. Translations made for this catalogue (unofficial).",
+  "Детёныш коричневой панды": "Brown panda cub (translated)",
+  "Детёныш коричневой капибары": "Brown capybara cub (translated)",
+  "Рыжая капибара": "Ginger capybara (translated)",
+  "Детёныш гигантской панды": "Giant panda cub (translated)",
+  "Детёныш рыжей капибары": "Ginger capybara cub (translated)",
+  "Гигантская панда": "Giant panda (translated)",
+  "Коричневая панда": "Brown panda (translated)",
+  "Коричневая капибара": "Brown capybara (translated)"
+ }
 }

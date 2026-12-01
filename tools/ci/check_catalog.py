@@ -72,6 +72,10 @@ def check_public(items: dict, errs: list, warns: list) -> None:
         name = it.get("name", "")
         if not english(name):
             errs.append(f"{iid}: display name is not English")
+        if any(CYR.search(str(t)) for t in it.get("tags", [])):
+            errs.append(f"{iid}: a tag is not English (Russian names belong in aliases)")
+        if CYR.search(str(it.get("notes", ""))):
+            errs.append(f"{iid}: research notes contain non-English text (add a note_translations entry)")
         if it.get("name_status") not in NAME_STATUSES:
             errs.append(f"{iid}: unknown name_status {it.get('name_status')!r}")
         conn = it.get("connect") or {}

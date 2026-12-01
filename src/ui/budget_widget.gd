@@ -17,12 +17,14 @@ signal open_tab(tab_id: String)
 ## Size, corner or visibility changed: main.gd places it again (and stores the setting).
 signal layout_changed
 signal setting(key: String, value: Variant)
+signal limit_requested                 ## ⋮ › Set budget limit… (main.gd opens the dialog)
 
 const MENU_BREAKDOWN := 1
 const MENU_COLLAPSE := 2
 const MENU_TAB := 3
 const MENU_HIDE := 4
 const MENU_SHOP := 5
+const MENU_LIMIT := 6
 const MENU_CORNER := 10
 const CARD_WIDTH := 340.0
 const SCOPE_CHARS := 30
@@ -43,6 +45,8 @@ var _menu_btn: Button
 var _more_btn: Button
 var _status_icon: TextureRect
 var _note: Label
+var _limit_note: Label                ## the design's budget limit: what is left, or how far over
+var last_limit: Dictionary = {}       ## {"limits", "cost", "over", "left"} (tests)
 var _card: VBoxContainer
 var _scope_pop: PopupMenu
 var _mode_pop: PopupMenu
@@ -122,6 +126,11 @@ func setup(context: PlanContext) -> void:
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	st.add_child(_note)
 	v.add_child(st)
+	_limit_note = UI.label("", "Dim", true)
+	_limit_note.add_theme_font_size_override("font_size", 13)
+	_limit_note.mouse_filter = Control.MOUSE_FILTER_PASS
+	_limit_note.visible = false
+	v.add_child(_limit_note)
 	_card = UI.vbox(8)
 	_card.custom_minimum_size.x = CARD_WIDTH
 	var cm := MarginContainer.new()
@@ -240,6 +249,7 @@ func _open_menu() -> void:
 	p.add_item("Show the status line" if collapsed else "Amounts only", MENU_COLLAPSE)
 	p.add_item("Open the Budget tab (J)", MENU_TAB)
 	p.add_item("Open the shopping list", MENU_SHOP)
+	p.add_item("Set budget limit…", MENU_LIMIT)
 	p.add_separator("Corner")
 	for i in PlanScope.CORNERS.size():
 		var c: String = PlanScope.CORNERS[i]
@@ -256,6 +266,7 @@ func _on_menu(id: int) -> void:
 		MENU_COLLAPSE: set_collapsed(not collapsed)
 		MENU_TAB: open_tab.emit("budget")
 		MENU_SHOP: open_tab.emit("shop")
+		MENU_LIMIT: limit_requested.emit()
 		MENU_HIDE: setting.emit("budget_visible", false)
 		_:
 			var i := id - MENU_CORNER
@@ -292,6 +303,7 @@ func refresh() -> void:
 	_sig = sig
 	_fill_row(sc, t)
 	_fill_status(sc, t)
+	_fill_limit()
 	if expanded and not collapsed:
 		_fill_card(sc, t)
 	layout_changed.emit()
@@ -401,6 +413,52 @@ func _fill_status(sc: Dictionary, t: BudgetEngine.Totals) -> void:
 		UI.fmt_int(t.objects), "" if t.objects == 1 else "s", t.charged_objects, t.owned_objects, t.acquired_objects]
 	_status_icon.texture = Icons.get_icon(icon, 15)
 	_status_icon.modulate = col
+
+
+static func limits_of(profile: Dictionary) -> Dictionary:
+	## The design's budget limit per currency (profile budget_coins / budget_diamonds; -1 = none).
+	var out := {}
+	for pair in [[Currency.COINS, "budget_coins"], [Currency.DIAMONDS, "budget_diamonds"]]:
+		var v: Variant = profile.get(pair[1], -1)
+		if (v is int or v is float) and int(v) >= 0:
+			out[pair[0]] = int(v)
+	return out
+
+
+func _fill_limit() -> void:
+	## The whole design against its budget limit, in the current mode: what is left,
+	## or how far over (red). Hidden when no limit is set.
+	var l := ctx.layout() if ctx else null
+	var limits := limits_of(l.profile) if l != null else {}
+	if limits.is_empty() or ctx.engine == null:
+		_limit_note.visible = false
+		last_limit = {}
+		return
+	var cost: Dictionary = ctx.engine.totals(null, ctx.mode).cost
+	var over := {}
+	var left := {}
+	for cur in limits:
+		var d := int(cost.get(cur, 0)) - int(limits[cur])
+		if d > 0:
+			over[cur] = d
+		else:
+			left[cur] = -d
+	last_limit = {"limits": limits, "cost": cost, "over": over, "left": left}
+	var parts: PackedStringArray = []
+	var src := over if not over.is_empty() else left
+	for cur in Currency.sorted_ids(src.keys()):
+		parts.append("%s %s" % [Currency.format_amount(int(src[cur])), Currency.unit_name(cur, int(src[cur]))])
+	if not over.is_empty():
+		_limit_note.text = "Over your budget limit by " + ", ".join(parts)
+		_limit_note.add_theme_color_override("font_color", UiTheme.c("danger"))
+	else:
+		_limit_note.text = "Within your budget limit: " + ", ".join(parts) + " left"
+		_limit_note.add_theme_color_override("font_color", UiTheme.c("accent"))
+	var lim: PackedStringArray = []
+	for cur in Currency.sorted_ids(limits.keys()):
+		lim.append("%s %s" % [Currency.format_amount(int(limits[cur])), Currency.unit_name(cur, int(limits[cur]))])
+	_limit_note.tooltip_text = "Budget limit for this whole design (%s): %s\nChange it: ⋮ › Set budget limit…" % [str(PlanScope.MODE_LABELS.get(ctx.mode, ctx.mode)), ", ".join(lim)]
+	_limit_note.visible = not collapsed or not over.is_empty()
 
 
 func _note_text(t: BudgetEngine.Totals) -> String:

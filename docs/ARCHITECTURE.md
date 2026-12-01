@@ -26,6 +26,9 @@ src/
     layout_tools.gd        symmetry lines, repeat arrays, align, distribute, brush shapes, fit checks
     stamp_library.gd       reusable groups: user://stamps/*.hdstamp, import/export, generated thumbnails
     depth_sorter.gd        topological painter's order for rectangular footprints; incremental draw order
+    favorite_folders.gd    the user's favourite folders (pure; stored in the settings)
+    item_keywords.gd       search keywords (what an item is, season, spellings) and colour families of art
+    scatter.gd             scatter brush planning (seeded, legal spots only)
     connections.gd         fence/path/ditch auto-connection masks (derived, never stored) + preview masks for
                            paste ghosts and dragged pieces (move_preview_masks / ghost_masks)
     camera_math.gd         camera springs (centre + log-zoom), anchored zoom, inertia, rubber-band limits
@@ -65,6 +68,7 @@ src/
     client_level.gd        reader for the client's level CSV and tables (layout only; the files stay private)
     world_validator.gd     compares world data with the client's level data (rules only, no coordinates)
   assets/
+    color_index.gd         colours of each item's art for colour search (worker thread, user://cache/item_colors.json)
     asset_library.gd       layered asset packs → SpriteInfo (texture, anchor, scale, shadow, alpha hit mask,
                            ambient animation sheet or lazily loaded patch sheet, additive glow layer,
                            hand-drawn mirror art), lazy textures + thumbnails,

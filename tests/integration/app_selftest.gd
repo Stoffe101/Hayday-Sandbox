@@ -418,6 +418,14 @@ func _integration() -> void:
 	await _fixpass_check()
 	await _connections_edit_check()
 	await _movement_groups_check()
+	await _catalog_input_check()
+	await _favorites_check()
+	await _paint_brush_check()
+	await _group_member_check()
+	await _color_search_check()
+	await _budget_card_check()
+	await _hide_check()
+	await _tools_check()
 	_samples_fit_check()
 	await _motion_check()
 	await _world_art_check()
@@ -2589,6 +2597,631 @@ func _movement_groups_check() -> void:
 		"Ctrl+A then a drag moves all %d objects or none (%s)" % [sel_objs.size(), str(dd)])
 	if s.stack.size() == std + 1:
 		_key(KEY_Z, true)
+	while s.stack.size() > steps0 and s.stack.can_undo():
+		s.stack.undo()
+	s.clear_selection()
+	await _frames(2)
+
+
+func _push_key(code: Key, unicode: int = 0) -> void:
+	## A key press + release through the window (the focused control sees it first),
+	## unlike _key(), which calls main's shortcut handler directly.
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.unicode = unicode
+	e.pressed = true
+	main.get_viewport().push_input(e)
+	var u := e.duplicate() as InputEventKey
+	u.pressed = false
+	main.get_viewport().push_input(u)
+
+
+func _push_click(p: Vector2) -> void:
+	## A left click through the window at viewport position p.
+	var m := InputEventMouseMotion.new()
+	m.position = p
+	m.global_position = p
+	main.get_viewport().push_input(m)
+	for down in [true, false]:
+		var b := InputEventMouseButton.new()
+		b.position = p
+		b.global_position = p
+		b.button_index = MOUSE_BUTTON_LEFT
+		b.pressed = down
+		b.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		main.get_viewport().push_input(b)
+
+
+func _catalog_tile_point(id: String) -> Variant:
+	## Viewport position of a catalogue tile's centre (null if it isn't shown).
+	var cat = main.catalog
+	var idx: int = cat._ids.find(id)
+	if idx < 0:
+		return null
+	var r: Rect2 = cat._list.get_item_rect(idx)
+	if r.size == Vector2.ZERO:
+		return null
+	return cat._list.get_global_transform_with_canvas() * r.get_center()
+
+
+func _catalog_input_check() -> void:
+	## Picking from the catalogue with real input: R rotates the item being placed
+	## (the catalogue list used to jump to an item starting with "R"), arrow keys don't
+	## change the item, a tile can be picked again after leaving place mode, and R while
+	## pasting rotates the copy being placed, not the selected original.
+	print("Catalogue picking and paste rotation")
+	var s := _s()
+	var cat = main.catalog
+	s.set_tool("select")
+	s.clear_selection()
+	var steps0 := s.stack.size()
+	main.set_catalog_expanded(true)
+	cat._search.text = "berry bush"   # Blackberry, Blueberry, Raspberry: another item starts with R
+	cat.refresh()
+	await _frames(3)
+	var p: Variant = _catalog_tile_point("blackberry_bush")
+	check(p != null, "the Blackberry bush tile is shown in the catalogue")
+	if p != null:
+		_push_click(p)
+		await _frames(2)
+		check(s.active_item == "blackberry_bush" and s.tool == "place", "a click on a catalogue tile picks it (%s, %s)" % [s.active_item, s.tool])
+		var f0 := s.place_flipped
+		# In a real window that click leaves the keyboard on the catalogue list (it takes
+		# focus on click; headless input doesn't), and a click on the farm doesn't take it
+		# away: so give it the focus a real click gives it.
+		if main.get_viewport().gui_get_focus_owner() == null:
+			cat._list.grab_focus()
+		_push_key(KEY_R, 114)
+		await _frames(1)
+		check(s.active_item == "blackberry_bush", "R while placing keeps the picked item (was: the catalogue jumped to an item starting with R) — now %s" % s.active_item)
+		check(s.place_flipped != f0, "…and rotates the item being placed")
+		_push_key(KEY_RIGHT)
+		await _frames(1)
+		check(s.active_item == "blackberry_bush", "an arrow key doesn't change the picked item either (%s)" % s.active_item)
+		s.place_flipped = f0
+		# Leave place mode, then click the same tile again: it is picked again.
+		_key(KEY_ESCAPE)
+		check(s.tool != "place", "Esc leaves place mode")
+		_push_click(p)
+		await _frames(2)
+		check(s.active_item == "blackberry_bush" and s.tool == "place", "a second click on the same tile picks it again (tool %s)" % s.tool)
+		_key(KEY_ESCAPE)
+	cat._search.text = ""
+	cat.refresh()
+	# R while pasting rotates the copy, not the selected original.
+	var it := App.db.get_item("raspberry_bush")
+	var at := _free_area(Vector2i(24, 8), Vector2i(8, 6))
+	if at.x == -9999 or it == null:
+		check(false, "free area for the paste-rotation check")
+		return
+	main.camera.center_on(Iso.tile_center(at + Vector2i(3, 2)))
+	await _frames(2)
+	var orig := _put("raspberry_bush", at + Vector2i(1, 1))
+	if orig == null:
+		check(false, "paste-rotation check: bush placed")
+		return
+	s.set_tool("select")
+	s.select([orig.uid])
+	_key(KEY_C, true)
+	_key(KEY_V, true)
+	check(main.controller.stamp_mode, "Ctrl+V: paste mode")
+	var size0: Vector2i = s.clipboard[0]["size"]
+	var steps := s.stack.size()
+	_key(KEY_R)
+	check(not orig.flipped and s.stack.size() == steps, "R while pasting leaves the selected original as it is")
+	check(bool(s.clipboard[0]["flipped"]) and (s.clipboard[0]["size"] as Vector2i) == Vector2i(size0.y, size0.x), "…and rotates the copy being placed (%s)" % str(s.clipboard[0]["size"]))
+	var before := {}
+	for o: PlacedObject in s.layout.objects.values():
+		before[o.uid] = true
+	_click_tile(at + Vector2i(5, 3))
+	var pasted: PlacedObject = null
+	for o: PlacedObject in s.layout.objects.values():
+		if not before.has(o.uid):
+			pasted = o
+	check(pasted != null and pasted.flipped and pasted.size == Vector2i(size0.y, size0.x), "the pasted copy is rotated")
+	_key(KEY_ESCAPE)
+	while s.stack.size() > steps0 and s.stack.can_undo():
+		s.stack.undo()
+	s.clear_selection()
+	await _frames(2)
+
+
+func _favorites_check() -> void:
+	## ☆ Favourite from the inspector (toggle without folders, folder menu with them),
+	## folders in the catalogue's Favourites tab (chips, filter, drop a tile on a chip,
+	## delete keeps the items starred), and the folders saved in the settings file.
+	print("Favourites and folders")
+	var s := _s()
+	var cat = main.catalog
+	var favs0: Array = (App.settings.get_v("favorites") as Array).duplicate()
+	var folders0: Array = (App.settings.get_v("favorite_folders") as Array).duplicate(true)
+	App.settings.values["favorites"] = []
+	App.settings.values["favorite_folders"] = []
+	App.settings.changed.emit("favorites")
+	var at := _free_area(Vector2i(24, 8), Vector2i(6, 4))
+	var bench := _put("bench", at + Vector2i(1, 1))
+	if bench == null:
+		check(false, "favourites check: bench placed")
+		return
+	s.set_tool("select")
+	s.select([bench.uid])
+	main.inspector.rebuild()
+	await _frames(2)
+	check("Favourite" in _qa_texts(main.inspector), "the inspector's actions have a Favourite button")
+	main._on_inspector_action("favorite", null)
+	check("bench" in App.settings.get_v("favorites"), "Favourite stars the selected object's item (no folders: straight away)")
+	main.inspector.rebuild()
+	await _frames(2)
+	check("★ Favourite" in _qa_texts(main.inspector), "…and the button shows it is a favourite")
+	var env := App.settings.add_fav_folder("Environment")
+	var pm: PopupMenu = main.favorite_selection(Vector2(200, 200))
+	check(pm != null and pm.item_count >= 4, "with folders, Favourite asks which folder (%d entries)" % (pm.item_count if pm else 0))
+	if pm:
+		pm.id_pressed.emit(1)   # the first folder: Environment
+		pm.hide()
+	check(App.settings.favorite_folder_of("bench") == env, "…and files it there")
+	# Catalogue: the Favourites tab shows folder chips and filters by folder.
+	main.set_catalog_expanded(true)
+	cat._on_rail("scope:favorites")
+	await _frames(2)
+	var chips: Array = []
+	for b in cat._fav_bar.get_children():
+		if b is Button and b.has_meta("fav_view"):
+			chips.append(str(b.text))
+	check(cat._fav_bar.visible and chips.size() == 3, "the Favourites tab shows All / Unsorted / Environment chips (%s)" % str(chips))
+	cat.set_fav_view(env)
+	check(cat._ids == ["bench"], "the Environment chip shows just its items (%s)" % str(cat._ids))
+	cat._fav_drop(Vector2.ZERO, {"fav_item": "apple_tree"}, env)
+	check(App.settings.favorite_folder_of("apple_tree") == env and "apple_tree" in App.settings.get_v("favorites"), "dropping a tile on a folder chip stars and files it")
+	check(cat._ids.size() == 2, "…and the folder view updates (%s)" % str(cat._ids))
+	cat.set_fav_view(FavoriteFolders.UNSORTED)
+	check(cat._ids.is_empty(), "Unsorted holds what is in no folder (%s)" % str(cat._ids))
+	var cf := ConfigFile.new()
+	var saved := cf.load(AppSettings.PATH) == OK and (cf.get_value("app", "favorite_folders", []) as Array).size() == 1
+	check(saved, "folders are saved in the settings file")
+	App.settings.delete_fav_folder(env)
+	await _frames(1)
+	check("bench" in App.settings.get_v("favorites") and "apple_tree" in App.settings.get_v("favorites"), "deleting a folder keeps its items as favourites")
+	cat.set_fav_view(FavoriteFolders.UNSORTED)
+	check(cat._ids.size() == 2, "…now Unsorted (%s)" % str(cat._ids))
+	# Clean up: the user's favourites as they were.
+	cat.set_fav_view(FavoriteFolders.ALL)
+	cat._on_rail("scope:all")
+	App.settings.values["favorites"] = favs0
+	App.settings.values["favorite_folders"] = folders0
+	App.settings.save_settings()
+	App.settings.changed.emit("favorites")
+	s.stack.undo()
+	s.clear_selection()
+	await _frames(2)
+
+
+func _paint_brush_check() -> void:
+	## Press and drag with the place tool paints a stroke — for fences, and just the same
+	## for paths, ditches, creeks and fields.
+	print("Paint strokes")
+	var s := _s()
+	var steps0 := s.stack.size()
+	var at := _free_area(Vector2i(24, 10), Vector2i(8, 12))
+	if at.x == -9999:
+		check(false, "free area for the paint checks")
+		return
+	main.camera.set_zoom_level(1.0)
+	main.camera.center_on(Iso.tile_center(at + Vector2i(4, 5)))
+	await _frames(3)
+	var row := 0
+	for iid in ["fence", "stone_path", "ditch", "creek", "field"]:
+		var it := App.db.get_item(iid)
+		if it == null or not it.can_place():
+			continue
+		main._on_item_chosen(iid)
+		var a := at + Vector2i(1, 1 + row * 2)
+		var n0 := s.layout.count()
+		var st := s.stack.size()
+		_drag_tiles(a, a + Vector2i(4, 0))
+		var n := s.layout.count() - n0
+		check(n == 5 and s.stack.size() == st + 1, "%s: a press-and-drag paints a 5-tile stroke in one step (%d placed)" % [iid, n])
+		row += 1
+		_key(KEY_ESCAPE)
+		if s.stack.size() == st + 1:
+			s.stack.undo()   # keep the ground free for the diagonal strokes below
+	# A rotated (mirrored) fence piece still joins its neighbours: it is drawn as the
+	# piece for the mirrored sides, so after the mirroring its joins point at them.
+	var fit := App.db.get_item("fence")
+	var fa := at + Vector2i(1, 11)
+	var f1 := _put("fence", fa)
+	var f2 := _put("fence", fa + Vector2i(1, 0))
+	var f3 := _put("fence", fa + Vector2i(2, 0))
+	if fit and f1 and f2 and f3 and fit.flippable:
+		s.select([f2.uid])
+		_key(KEY_R)
+		var real := Connections.mask_for(s.layout, App.db, f2)
+		var v: ObjectRenderer.Vis = main.renderer._vis[f2.uid]
+		check(f2.flipped and real == (Connections.SE | Connections.NW), "a rotated fence between two others has both of them as neighbours")
+		check(v.flipped and _sprite_of(f2.uid) == App.assets.get_sprite(fit.art_key, "", Connections.mirror_mask(real)),
+			"…and is drawn as the mirrored piece, so its joins point at them (was: drawn joined the other way)")
+		check(Connections.mirror_mask(Connections.mirror_mask(real)) == real and Connections.mirror_mask(Connections.SE) == Connections.SW and Connections.mirror_mask(Connections.NE) == Connections.NW,
+			"mirroring swaps the +x / +y sides")
+		s.clear_selection()
+	# A quick stroke (few pointer events) across the screen — diagonal on the grid — still
+	# paints a joined chain: no gaps, no pieces touching only at a corner.
+	for iid in ["stone_path", "ditch"]:
+		main._on_item_chosen(iid)
+		var a2 := at + Vector2i(1, 6 if iid == "stone_path" else 9)
+		var b2 := a2 + Vector2i(5, -2)
+		var before := {}
+		for o: PlacedObject in s.layout.objects.values():
+			before[o.uid] = true
+		var pa := _screen_of_tile(a2)
+		var pb := _screen_of_tile(b2)
+		_move(pa)
+		_button(pa, true)
+		_move(pa.lerp(pb, 0.5), MOUSE_BUTTON_MASK_LEFT)
+		check(main.overlay.ghosts.size() > 2 and (main.overlay.ghosts as Array).all(func(g): return int(g.get("mask", -1)) > 0),
+			"%s: the stroke preview shows the pieces joined (%s)" % [iid, str((main.overlay.ghosts as Array).map(func(g): return int(g.get("mask", -1))))])
+		_move(pb, MOUSE_BUTTON_MASK_LEFT)
+		_button(pb, false)
+		var placed: Array = []
+		for o: PlacedObject in s.layout.objects.values():
+			if not before.has(o.uid):
+				placed.append(o)
+		var ends := 0
+		var loose := 0
+		for o: PlacedObject in placed:
+			var bits := 0
+			var m := Connections.mask_for(s.layout, App.db, o)
+			for bit in [1, 2, 4, 8]:
+				if m & bit:
+					bits += 1
+			if bits == 0:
+				loose += 1
+			elif bits == 1:
+				ends += 1
+		check(placed.size() >= 8 and loose == 0 and ends == 2, "%s: a quick diagonal stroke paints one joined chain (%d pieces, %d unjoined, %d ends)" % [iid, placed.size(), loose, ends])
+		_key(KEY_ESCAPE)
+	while s.stack.size() > steps0 and s.stack.can_undo():
+		s.stack.undo()
+	s.set_tool("select")
+	await _frames(2)
+
+
+func _group_member_check() -> void:
+	## A click selects a whole group; a second click on one member picks just that one
+	## (moved, rotated, deleted on its own), while a drag from a member still moves the
+	## group. Groups have names (one undo step each, kept by save / load) and the Farm
+	## tab lists them by name.
+	print("Group members and names")
+	var s := _s()
+	s.set_tool("select")
+	s.clear_selection()
+	var steps0 := s.stack.size()
+	var at := _free_area(Vector2i(24, 10), Vector2i(10, 8))
+	if at.x == -9999:
+		check(false, "free area for the group member checks")
+		return
+	main.camera.set_zoom_level(1.0)
+	main.camera.center_on(Iso.tile_center(at + Vector2i(4, 3)))
+	await _frames(3)
+	var g := [_put("bench", at + Vector2i(1, 1)), _put("bench", at + Vector2i(3, 1)), _put("bench", at + Vector2i(5, 1))]
+	var h := [_put("bench", at + Vector2i(1, 5)), _put("bench", at + Vector2i(3, 5))]
+	if null in g or null in h:
+		check(false, "group member checks: benches placed")
+		return
+	s.select([g[0].uid, g[1].uid, g[2].uid])
+	_key(KEY_G, true)
+	s.select([h[0].uid, h[1].uid])
+	_key(KEY_G, true)
+	s.clear_selection()
+	var gid: int = g[0].group_id
+	_click_tile(g[1].origin)
+	check(s.selection.size() == 3, "a click on a grouped bench selects its whole group (%d)" % s.selection.size())
+	_click_tile(g[1].origin)
+	check(s.selection == [g[1].uid], "a second click on it picks just that bench (%s)" % str(s.selection))
+	var o0: Vector2i = g[0].origin
+	var o1: Vector2i = g[1].origin
+	var st := s.stack.size()
+	_drag_by_tiles(g[1].origin, Vector2i(0, 2))
+	check(g[1].origin == o1 + Vector2i(0, 2) and g[0].origin == o0 and s.stack.size() == st + 1, "…which then moves on its own")
+	check(g[1].group_id == gid, "…and stays in its group")
+	_key(KEY_Z, true)
+	main.inspector.show_tab(0)
+	main.inspector.rebuild()
+	await _frames(2)
+	check("Select whole group" in _qa_texts(main.inspector), "the inspector offers “Select whole group” for a single member")
+	main._on_inspector_action("select_group", gid)
+	check(s.selection.size() == 3, "…which selects the group again")
+	# With the group selected, a drag that starts on a member moves the whole group.
+	var st2 := s.stack.size()
+	_drag_by_tiles(g[2].origin, Vector2i(0, 2))
+	check(g[0].origin == o0 + Vector2i(0, 2) and g[1].origin == o1 + Vector2i(0, 2) and s.stack.size() == st2 + 1, "a drag from a member of the selected group still moves the whole group")
+	_key(KEY_Z, true)
+	# Names
+	check(s.group_name(gid) == "Group %d" % gid, "a new group is called “Group %d”" % gid)
+	var st3 := s.stack.size()
+	main._on_inspector_action("group_rename", [gid, "  Front garden "])
+	check(s.group_name(gid) == "Front garden" and s.stack.size() == st3 + 1, "renaming a group is one undo step (%s)" % s.group_name(gid))
+	s.rename_group(h[0].group_id, "Alpha path")
+	var names: Array = s.groups_list().map(func(e): return str(e["name"]))
+	check(names == ["Alpha path", "Front garden"], "groups are listed by name (%s)" % str(names))
+	var copy := LayoutIO.from_dict(LayoutIO.to_dict(s.layout), App.db)
+	check(copy != null and str(copy.groups.get(gid, {}).get("name", "")) == "Front garden", "group names are kept by save / load")
+	main.inspector.show_tab(1)
+	main.inspector.rebuild()
+	await _frames(2)
+	var farm_txt := _qa_texts(main.inspector)
+	check("GROUPS (2)" in farm_txt and "Alpha path  ·  2" in farm_txt, "the Farm tab lists the groups by name")
+	main.inspector.show_tab(0)
+	s.stack.undo()
+	s.stack.undo()
+	check(s.group_name(gid) == "Group %d" % gid, "undo restores the old name")
+	while s.stack.size() > steps0 and s.stack.can_undo():
+		s.stack.undo()
+	s.clear_selection()
+	await _frames(2)
+
+
+func _color_search_check() -> void:
+	## Colours measured from the installed art (worker thread, cached): "yellow" and
+	## the yellow swatch find items that look yellow even when the name doesn't say so;
+	## keyword searches ("light", "christmas", "water") find items by what they are.
+	print("Keyword and colour search")
+	App.colors.wait()
+	await _frames(3)
+	var with_art := 0
+	var coloured := 0
+	for it: ItemDef in App.db.ordered:
+		if it.can_place() and App.assets.art_status(it.art_key) != "none":
+			with_art += 1
+			if not it.colors.is_empty():
+				coloured += 1
+	print("  COLORS measured %d files in %.0f ms (%d of %d items coloured)" % [App.colors.last_measured, App.colors.last_ms, coloured, with_art])
+	check(with_art > 0 and coloured * 10 >= with_art * 9, "colours are measured for the items with art (%d of %d)" % [coloured, with_art])
+	var yellow := App.db.search("yellow")
+	var not_named := yellow.filter(func(it): return not it.name.to_lower().contains("yellow"))
+	check(yellow.size() >= 10 and not_named.size() >= 5, "“yellow” finds %d items, %d of them without “yellow” in the name" % [yellow.size(), not_named.size()])
+	for q in ["light", "christmas", "water", "bench", "pink flowers"]:
+		var n := App.db.search(q).size()
+		check(n >= 2, "“%s” finds %d items" % [q, n])
+	var cat = main.catalog
+	cat.set_color_filter("yellow")
+	await _frames(1)
+	var all_yellow := true
+	for id in cat._ids:
+		all_yellow = all_yellow and App.db.get_item(id).has_color("yellow")
+	check(cat._ids.size() >= 10 and all_yellow, "the yellow swatch lists only yellow items (%d)" % cat._ids.size())
+	cat.set_color_filter("")
+	check(FileAccess.file_exists(ColorIndex.CACHE_PATH), "the measured colours are cached")
+	App.colors.start(App.db, App.assets)
+	App.colors.wait()
+	await _frames(2)
+	check(App.colors.last_measured == 0, "a second start uses the cache (%d files measured)" % App.colors.last_measured)
+
+
+func _budget_card_check() -> void:
+	## The budget card comes back from the top bar (wallet) or Shift+B; a budget limit set
+	## in its menu's dialog shows what is left or how far over (one undo step); the
+	## inspector's Similar items picks another item to place.
+	print("Budget card and similar items")
+	var s := _s()
+	var vis0 := bool(App.settings.get_v("budget_visible"))
+	App.settings.set_v("budget_visible", false)
+	await _frames(1)
+	check(not main.budget.visible, "the budget card can be hidden")
+	main._on_top_action("budget")
+	await _frames(1)
+	check(main.budget.visible, "the top bar's wallet button brings it back")
+	_key(KEY_B, false, true)
+	await _frames(1)
+	check(not main.budget.visible, "Shift+B hides it…")
+	_key(KEY_B, false, true)
+	await _frames(1)
+	check(main.budget.visible and s.tool != "place", "…and shows it again (without switching to the place tool)")
+	# Budget limit through the dialog (with something priced on the farm).
+	var at0 := _free_area(Vector2i(24, 12), Vector2i(4, 4))
+	var priced := _put("bakery", at0)
+	var steps := s.stack.size()
+	var m: Modal = main.budget_limit_dialog()
+	var spins: Array = m.body.find_children("*", "SpinBox", true, false)
+	check(spins.size() == 2, "the limit dialog asks for coins and diamonds")
+	if spins.size() == 2:
+		(spins[0] as SpinBox).value = 1
+		for b in m.find_children("*", "Button", true, false):
+			if (b as Button).text == "Save":
+				(b as Button).pressed.emit()
+		await _frames(2)
+		check(int(s.layout.profile.get("budget_coins", -1)) == 1 and s.stack.size() == steps + 1, "Save stores the limit in the layout, one undo step")
+		var mode0: String = App.plan_ctx.mode
+		App.plan_ctx.set_mode(BudgetEngine.MODE_DESIGN)   # the card's total: what the design costs
+		main.budget.refresh()
+		var lim: Dictionary = main.budget.last_limit
+		var over := lim.has("over") and (lim["over"] as Dictionary).has(Currency.COINS)
+		check(over and main.budget._limit_note.visible and main.budget._limit_note.text.begins_with("Over your budget limit"),
+			"over the limit: the card says by how much (%s)" % main.budget._limit_note.text)
+		s.stack.undo()
+		main.budget.refresh()
+		check(not main.budget._limit_note.visible and int(s.layout.profile.get("budget_coins", -1)) == -1, "undo removes the limit")
+		App.plan_ctx.set_mode(mode0)
+	if priced:
+		s.stack.undo()
+	App.settings.set_v("budget_visible", vis0)
+	# Similar items
+	var at := _free_area(Vector2i(24, 10), Vector2i(4, 4))
+	var bench := _put("bench", at + Vector2i(1, 1))
+	if bench:
+		s.set_tool("select")
+		s.select([bench.uid])
+		main.inspector.show_tab(0)
+		main.inspector.rebuild()
+		await _frames(2)
+		var ids: Array = []
+		for b in main.inspector.find_children("*", "Button", true, false):
+			if b.has_meta("item_id"):
+				ids.append(str(b.get_meta("item_id")))
+		check("SIMILAR ITEMS" in _qa_texts(main.inspector) and ids.size() >= 4 and not "bench" in ids, "the inspector suggests similar items for a bench (%s)" % str(ids.slice(0, 5)))
+		if not ids.is_empty():
+			main._on_inspector_action("pick_item", ids[0])
+			check(s.active_item == ids[0] and s.tool == "place", "a click on one picks it to place")
+			_key(KEY_ESCAPE)
+		s.stack.undo()
+	s.clear_selection()
+	await _frames(2)
+
+
+func _hide_check() -> void:
+	## Ctrl+H hides the selection (a whole group when the group is selected): not drawn,
+	## still on its tiles, a dashed outline on the ground that a click selects; Ctrl+H or
+	## the Farm tab shows it again; saved with the layout; one undo step each.
+	print("Hide and show")
+	var s := _s()
+	s.set_tool("select")
+	s.clear_selection()
+	var steps0 := s.stack.size()
+	var at := _free_area(Vector2i(24, 10), Vector2i(10, 6))
+	if at.x == -9999:
+		check(false, "free area for the hide checks")
+		return
+	main.camera.set_zoom_level(1.0)
+	main.camera.center_on(Iso.tile_center(at + Vector2i(4, 2)))
+	await _frames(3)
+	var tree := _put("apple_tree", at + Vector2i(1, 1))
+	var g := [_put("bench", at + Vector2i(5, 1)), _put("bench", at + Vector2i(7, 1))]
+	if tree == null or null in g:
+		check(false, "hide checks: objects placed")
+		return
+	s.select([g[0].uid, g[1].uid])
+	_key(KEY_G, true)
+	var gid: int = g[0].group_id
+	s.select([tree.uid])
+	var st := s.stack.size()
+	_key(KEY_H, true)
+	await _frames(1)
+	check(tree.hidden and s.stack.size() == st + 1 and main.renderer.is_user_hidden(tree.uid), "Ctrl+H hides the selected tree (one undo step)")
+	check(tree.rect() in main.overlay.hidden_rects, "…its footprint stays outlined on the ground")
+	check(s.layout.object_at(tree.origin) == tree, "…and it still stands on its tiles")
+	s.clear_selection()
+	_click_tile(tree.origin)
+	check(s.selection == [tree.uid], "a click on the outline selects the hidden tree (%s)" % str(s.selection))
+	main.inspector.show_tab(0)
+	main.inspector.rebuild()
+	await _frames(2)
+	check("Show" in _qa_texts(main.inspector), "the inspector offers Show for it")
+	_key(KEY_H, true)
+	check(not tree.hidden and not main.renderer.is_user_hidden(tree.uid) and not (tree.rect() in main.overlay.hidden_rects), "Ctrl+H again shows it")
+	# A whole group
+	_click_tile(g[0].origin)
+	check(s.selection.size() == 2, "the group is selected")
+	_key(KEY_H, true)
+	check(g[0].hidden and g[1].hidden, "Ctrl+H hides the whole group")
+	var copy := LayoutIO.from_dict(LayoutIO.to_dict(s.layout), App.db)
+	check(copy != null and copy.get_obj(g[0].uid).hidden, "hidden objects stay hidden after save / load")
+	var names: Array = s.groups_list().map(func(e): return [e["id"], e["hidden"]])
+	check([gid, 2] in names, "the groups list knows the group is hidden (%s)" % str(names))
+	main._on_inspector_action("group_hidden", [gid, false])
+	check(not g[0].hidden and not g[1].hidden, "the Farm tab's eye button shows the group again")
+	s.select([tree.uid])
+	_key(KEY_H, true)
+	s.select([g[0].uid, g[1].uid])
+	_key(KEY_H, true)
+	check(s.hidden_uids().size() == 3, "three objects hidden")
+	main._on_inspector_action("show_all_hidden", null)
+	check(s.hidden_uids().is_empty(), "Show all hidden shows them all")
+	s.stack.undo()
+	check(s.hidden_uids().size() == 3, "undo hides them again")
+	while s.stack.size() > steps0 and s.stack.can_undo():
+		s.stack.undo()
+	s.clear_selection()
+	await _frames(2)
+
+
+func _tools_check() -> void:
+	## Paste stroke (a copied path piece dragged out paints a joined line), "where it
+	## fits" (W), the scatter brush with re-roll, and the ruler (U).
+	print("Paste stroke, fit, scatter, ruler")
+	var s := _s()
+	s.set_tool("select")
+	s.clear_selection()
+	var steps0 := s.stack.size()
+	var at := _free_area(Vector2i(24, 10), Vector2i(12, 12))
+	if at.x == -9999:
+		check(false, "free area for the tool checks")
+		return
+	main.camera.set_zoom_level(1.0)
+	main.camera.center_on(Iso.tile_center(at + Vector2i(5, 5)))
+	await _frames(3)
+	# 1. Copy a path piece, paste by dragging: a joined line, one undo step.
+	for iid in ["stone_path", "ditch"]:
+		var y := 1 if iid == "stone_path" else 3
+		var src := _put(iid, at + Vector2i(0, y))
+		if src == null:
+			check(false, "%s placed" % iid)
+			continue
+		s.select([src.uid])
+		_key(KEY_C, true)
+		_key(KEY_V, true)
+		var before := {}
+		for o: PlacedObject in s.layout.objects.values():
+			before[o.uid] = true
+		var st := s.stack.size()
+		_drag_tiles(at + Vector2i(2, y), at + Vector2i(7, y))
+		var pasted: Array = []
+		for o: PlacedObject in s.layout.objects.values():
+			if not before.has(o.uid):
+				pasted.append(o)
+		var joined := pasted.size() >= 2
+		for o: PlacedObject in pasted:
+			joined = joined and Connections.mask_for(s.layout, App.db, o) != 0
+		check(pasted.size() == 6 and joined and s.stack.size() == st + 1, "%s: a copied piece dragged out in paste mode paints a joined line (%d copies, one step)" % [iid, pasted.size()])
+		_key(KEY_ESCAPE)
+		s.clear_selection()
+	# 2. Where it fits
+	main._on_item_chosen("bakery")
+	var t0 := Time.get_ticks_usec()
+	main.toggle_fit()
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	var tiles: Array = main.overlay.fit_tiles
+	print("  FIT bakery: %d tiles in %.0f ms" % [tiles.size(), ms])
+	var bak := App.db.get_item("bakery")
+	var sample_ok := not tiles.is_empty()
+	for i in range(0, tiles.size(), maxi(1, tiles.size() / 25)):
+		sample_ok = sample_ok and PlacementRules.check_item(s.layout, s.map, bak, main.controller.ghost_origin(bak, tiles[i]), false).ok
+	check(sample_ok, "W shows green tiles where the bakery fits, and it does fit there (%d tiles)" % tiles.size())
+	var occ_tile: Vector2i = at + Vector2i(2, 1)
+	check(not occ_tile in tiles, "…never on a taken tile")
+	main.toggle_fit()
+	check(main.overlay.fit_tiles.is_empty(), "W again hides them")
+	_key(KEY_ESCAPE)
+	# 3. Scatter
+	main._on_item_chosen("apple_tree")
+	main._on_inspector_action("brush", "scatter")
+	main._on_inspector_action("scatter_add", "bench")
+	check(s.scatter_items().size() == 2, "the scatter mix: the picked item plus an added one")
+	s.scatter_density = 0.5
+	var st2 := s.stack.size()
+	_drag_tiles(at + Vector2i(1, 6), at + Vector2i(8, 11))
+	var area := Rect2i(at + Vector2i(1, 6), Vector2i(8, 6))
+	var placed := s.layout.count()
+	var inside := true
+	for o: PlacedObject in s.layout.objects.values():
+		if o.origin.y >= at.y + 6 and o.origin.x >= at.x and o.origin.x <= at.x + 11 and o.origin.y <= at.y + 12:
+			inside = inside and area.encloses(o.rect())
+	check(s.stack.size() == st2 + 1 and s.can_reroll() and inside, "dragging an area scatters a mix there, one undo step")
+	var first := JSON.stringify(LayoutIO.to_dict(s.layout)["objects"])
+	main._on_inspector_action("scatter_reroll", null)
+	check(s.stack.size() == st2 + 1 and JSON.stringify(LayoutIO.to_dict(s.layout)["objects"]) != first, "Re-roll replaces it with another arrangement (still one step)")
+	s.stack.undo()
+	check(s.stack.size() == st2, "undo removes the scatter")
+	main._on_inspector_action("brush", "single")
+	_key(KEY_ESCAPE)
+	# 4. Ruler
+	_key(KEY_U)
+	check(s.tool == "measure", "U picks the ruler")
+	_drag_tiles(at + Vector2i(1, 6), at + Vector2i(5, 8))
+	check(main.overlay.measure_text == "5 × 3 tiles", "dragging measures in tiles (%s)" % main.overlay.measure_text)
+	_move(_screen_of_tile(at + Vector2i(9, 9)))
+	check(main.overlay.cursor_text.begins_with("Free here:"), "hovering shows the free ground (%s)" % main.overlay.cursor_text)
+	_key(KEY_ESCAPE)
+	check(s.tool == "select" and main.overlay.measure.is_empty(), "Esc leaves the ruler")
 	while s.stack.size() > steps0 and s.stack.can_undo():
 		s.stack.undo()
 	s.clear_selection()

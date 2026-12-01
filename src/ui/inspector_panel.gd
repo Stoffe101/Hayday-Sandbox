@@ -109,8 +109,15 @@ func _build_selection(s: EditorSession) -> void:
 			plan.button_pressed = s.place_planned
 			plan.pressed.connect(func(): action.emit("place_planned", null))
 			row.add_child(plan)
+			var fit := UI.button("Where it fits", "scan", "Show every spot where this item can go (W)")
+			fit.toggle_mode = true
+			fit.button_pressed = fit_shown
+			fit.pressed.connect(func(): action.emit("fit_toggle", null))
+			row.add_child(fit)
 			_body.add_child(row)
 			_body.add_child(_brush_row(s))
+			if s.brush == "scatter":
+				_scatter_card(s)
 			_data_card(it)
 			_body.add_child(UI.label("Click to place · drag to paint · Shift-drag line · Ctrl-drag fill · right-click or Esc to stop.", "Faint", true))
 			return
@@ -125,6 +132,7 @@ func _build_selection(s: EditorSession) -> void:
 		_cost_card(s, [o], o.item_id)
 		_variant_picker(s, [o])
 		_object_actions(s, [o])
+		_similar_items(it)
 		_plan_hooks(s, [o])
 		_note_editor(s, o)
 		if it:
@@ -490,12 +498,62 @@ static func _variant_name(it: ItemDef, vid: String) -> String:
 	return vid.replace("_", " ").capitalize()
 
 
+var fit_shown := false   ## main.gd: the "where it fits" highlight is on
+
+
+func _scatter_card(s: EditorSession) -> void:
+	## Scatter brush: the mix (add the picked item, remove with ×), density, re-roll.
+	_body.add_child(UI.section("Scatter"))
+	var card := UI.card()
+	var v := UI.vbox(6)
+	card.add_child(v)
+	v.add_child(UI.label("Drag an area on the farm: it is filled at random with the items below, only where they may stand.", "Dim", true))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 4)
+	flow.add_theme_constant_override("v_separation", 4)
+	var mix: Array = s.scatter_items()
+	for it2: ItemDef in mix:
+		var chip := UI.button("%s  ×" % it2.name, "", "Remove from the mix", "Segment")
+		chip.icon = App.assets.get_thumbnail(it2.art_key, "", UI.preview_mask(it2))
+		chip.expand_icon = false
+		chip.add_theme_constant_override("icon_max_width", 22)
+		var rid := it2.id
+		chip.pressed.connect(func(): action.emit("scatter_remove", rid))
+		chip.set_meta("scatter_item", rid)
+		flow.add_child(chip)
+	v.add_child(flow)
+	var a := s.db.get_item(s.active_item)
+	if a and not a in mix:
+		var add := UI.button("Add %s to the mix" % a.name, "plus", "Pick other items in the catalogue and add them here")
+		add.pressed.connect(func(): action.emit("scatter_add", a.id))
+		v.add_child(add)
+	else:
+		v.add_child(UI.label("Pick another item in the catalogue to add it to the mix.", "Faint", true))
+	var drow := UI.hbox(8)
+	drow.add_child(UI.label("Density", "Dim"))
+	var sl := HSlider.new()
+	sl.min_value = 0.05
+	sl.max_value = 0.9
+	sl.step = 0.05
+	sl.value = s.scatter_density
+	sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sl.tooltip_text = "How much of the area gets an item"
+	sl.value_changed.connect(func(val: float): action.emit("scatter_density", val))
+	drow.add_child(sl)
+	v.add_child(drow)
+	var rr := UI.button("Re-roll", "rotate-cw", "Replace the last scatter with another arrangement (one undo step)")
+	rr.disabled = not s.can_reroll()
+	rr.pressed.connect(func(): action.emit("scatter_reroll", null))
+	v.add_child(rr)
+	_body.add_child(card)
+
+
 func _brush_row(s: EditorSession) -> HBoxContainer:
 	var bar := PanelContainer.new()
 	bar.theme_type_variation = "SegmentBar"
 	var row := UI.hbox(2)
 	bar.add_child(row)
-	for b in [["single", "Single", "paintbrush"], ["line", "Line", "minus"], ["rect", "Fill", "square-dashed"], ["outline", "Outline", "fence"]]:
+	for b in [["single", "Single", "paintbrush"], ["line", "Line", "minus"], ["rect", "Fill", "square-dashed"], ["outline", "Outline", "fence"], ["scatter", "Scatter", "sprout"]]:
 		var btn := UI.button(b[1], b[2], "", "Segment")
 		btn.toggle_mode = true
 		btn.button_pressed = s.brush == b[0]
@@ -739,7 +797,71 @@ func _issue_list(o: PlacedObject) -> void:
 		_body.add_child(card)
 
 
+func _similar_items(it: ItemDef) -> void:
+	## A row of items like the selected one (same size, category, colours, kind);
+	## a click picks that item to place instead.
+	if it == null:
+		return
+	var sim := App.db.similar_items(it, 8)
+	if sim.is_empty():
+		return
+	_body.add_child(UI.section("Similar items"))
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 4)
+	flow.add_theme_constant_override("v_separation", 4)
+	for o: ItemDef in sim:
+		var b := Button.new()
+		b.icon = App.assets.get_thumbnail(o.art_key, "", UI.preview_mask(o))
+		b.expand_icon = true
+		b.custom_minimum_size = Vector2(54, 54)
+		b.tooltip_text = "%s · %d×%d — click to place this one instead" % [o.name, o.footprint.x, o.footprint.y]
+		b.focus_mode = Control.FOCUS_NONE
+		b.set_meta("item_id", o.id)
+		var id := o.id
+		b.pressed.connect(func(): action.emit("pick_item", id))
+		flow.add_child(b)
+	_body.add_child(flow)
+
+
+func _group_card(s: EditorSession, objs: Array) -> void:
+	## The selection is one group, or one member of a group: its name (editable),
+	## how to pick a single member, and the way back to the whole group.
+	var gid := 0
+	for o: PlacedObject in objs:
+		if o.group_id == 0 or (gid != 0 and o.group_id != gid):
+			return
+		gid = o.group_id
+	if gid == 0:
+		return
+	var members := s.layout.expand_to_groups([objs[0].uid])
+	_body.add_child(UI.section("Group"))
+	var card := UI.card()
+	var v := UI.vbox(6)
+	card.add_child(v)
+	var name_edit := LineEdit.new()
+	name_edit.text = s.group_name(gid)
+	name_edit.placeholder_text = "Group name"
+	name_edit.tooltip_text = "Name this group (Enter); the Farm tab lists groups by name"
+	name_edit.select_all_on_focus = true
+	name_edit.text_submitted.connect(func(t: String):
+		action.emit("group_rename", [gid, t])
+		name_edit.release_focus())
+	name_edit.focus_exited.connect(func():
+		if name_edit.text.strip_edges() != s.group_name(gid):
+			action.emit("group_rename", [gid, name_edit.text]))
+	v.add_child(name_edit)
+	if objs.size() == members.size():
+		v.add_child(UI.label("%d objects. Click one of them again to pick just that one (move, rotate or delete it on its own)." % members.size(), "Faint", true))
+	else:
+		v.add_child(UI.label("One of %d objects in this group." % members.size(), "Dim", true))
+		var whole := UI.button("Select whole group", "group", "Select every object of this group")
+		whole.pressed.connect(func(): action.emit("select_group", gid))
+		v.add_child(whole)
+	_body.add_child(card)
+
+
 func _object_actions(s: EditorSession, objs: Array) -> void:
+	_group_card(s, objs)
 	_body.add_child(UI.section("Actions"))
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -752,8 +874,16 @@ func _object_actions(s: EditorSession, objs: Array) -> void:
 		any_locked = any_locked or o.locked
 		any_planned = any_planned or o.planned
 		any_group = any_group or o.group_id != 0
+	var favs: Array = App.settings.get_v("favorites")
+	var all_fav := true
+	var all_hidden := true
+	for o: PlacedObject in objs:
+		all_fav = all_fav and o.item_id in favs
+		all_hidden = all_hidden and o.hidden
 	var acts := [
 		["Rotate", "rotate-cw", "R", "flip"], ["Duplicate", "copy-plus", "Ctrl+D", "duplicate"],
+		["★ Favourite" if all_fav else "Favourite", "star", "add to a favourites folder", "favorite"],
+		["Show" if all_hidden else "Hide", "eye" if all_hidden else "eye-off", "Ctrl+H", "hide"],
 		["Unlock" if any_locked else "Lock", "lock-open" if any_locked else "lock", "L", "lock"],
 		["Make real" if any_planned else "Planned", "map-pin", "P", "planned"],
 		["Ungroup" if any_group else "Group", "ungroup" if any_group else "group", "Ctrl+G", "group"],
@@ -804,6 +934,18 @@ func _build_farm(s: EditorSession) -> void:
 	mv.add_child(mbtn)
 	_body.add_child(mode_card)
 	_issues_card()
+	var nh := s.hidden_uids().size()
+	if nh > 0:
+		_body.add_child(UI.section("Hidden objects"))
+		var hc := UI.card()
+		var hv := UI.vbox(6)
+		hc.add_child(hv)
+		hv.add_child(UI.label("%d object%s hidden — shown as dashed outlines on the ground (click one to select it)." % [nh, "" if nh == 1 else "s"], "Dim", true))
+		var sa := UI.button("Show all hidden", "eye", "Show every hidden object again")
+		sa.pressed.connect(func(): action.emit("show_all_hidden", null))
+		hv.add_child(sa)
+		_body.add_child(hc)
+	_groups_section(s)
 	# Land
 	_body.add_child(UI.section("Land"))
 	var land := UI.card()
@@ -884,6 +1026,32 @@ func _build_farm(s: EditorSession) -> void:
 	pv.add_child(UI.label("Inventory: %d objects of %d types recorded." % [owned_n, owned.size()], "Faint", true))
 	_body.add_child(prof)
 	_report_card(s)
+
+
+func _groups_section(s: EditorSession) -> void:
+	## Every group of the layout by name (A–Z) with its size; click one to select it.
+	var groups := s.groups_list()
+	if groups.is_empty():
+		return
+	_body.add_child(UI.section("Groups (%d)" % groups.size()))
+	var card := UI.card()
+	var v := UI.vbox(4)
+	card.add_child(v)
+	for g in groups:
+		var row := UI.hbox(4)
+		var b := UI.button("%s  ·  %d" % [g["name"], g["count"]], "group", "Select the group “%s”" % g["name"])
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var gid: int = g["id"]
+		b.pressed.connect(func(): action.emit("select_group", gid))
+		row.add_child(b)
+		var hid: bool = int(g.get("hidden", 0)) == int(g["count"])
+		var eye := UI.icon_button("eye-off" if hid else "eye", ("Show" if hid else "Hide") + " the group “%s” (its outline stays on the ground)" % g["name"], "Ghost", 18)
+		eye.set_meta("group_eye", gid)
+		eye.pressed.connect(func(): action.emit("group_hidden", [gid, not hid]))
+		row.add_child(eye)
+		v.add_child(row)
+	_body.add_child(card)
 
 
 func _build_world_section(s: EditorSession) -> void:

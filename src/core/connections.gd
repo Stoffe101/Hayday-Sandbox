@@ -140,6 +140,16 @@ static func move_preview_masks(layout: FarmLayout, db: ItemDatabase, uids: Array
 	return out
 
 
+static func mirror_mask(mask: int) -> int:
+	## The shape to pick for a piece drawn mirrored (Hay Day's rotate): mirroring swaps
+	## the +x / +y sides (SE ↔ SW) and NE ↔ NW, so the mirrored picture of the piece for
+	## mirror_mask(m) joins the neighbours of m. A rotated fence otherwise pointed its
+	## joins the wrong way until rotated back.
+	if mask < 0:
+		return mask
+	return ((mask & NE) << 3) | ((mask & NW) >> 3) | ((mask & SE) << 1) | ((mask & SW) >> 1)
+
+
 static func neighbours_of_rects(layout: FarmLayout, rects: Array) -> Array:
 	## uids of objects touching any of the rects' edges (they may need a new
 	## connection shape after an edit).

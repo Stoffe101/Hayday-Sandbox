@@ -150,6 +150,11 @@ static func source_name(url: String) -> String:
 	var page := rest.get_slice("?", 0).get_slice("#", 0).rstrip("/").get_file().uri_decode().replace("_", " ")
 	if page.is_empty() or page == host:
 		return host
+	if not ItemDef.is_english_name(page):
+		# A page title in another language (the Russian wiki): say which wiki, not the
+		# foreign title — every text in the app is English (the link still opens it).
+		var lang := rest.get_slice("/", 1)
+		return "%s · %s wiki page" % [host, {"ru": "Russian", "de": "German", "fr": "French", "es": "Spanish"}.get(lang, "other-language")]
 	return "%s · %s" % [host, page]
 
 

@@ -29,6 +29,8 @@ var prices: PriceBook
 ## budget widget read it; rebound to every new session (docs/PLANNING.md §5).
 var plan_ctx: PlanContext
 var boot_ms := 0.0
+## Colours measured from the installed art, for colour search (background thread).
+var colors: ColorIndex
 var _autosave_timer: Timer
 var headless_safe := false
 
@@ -50,6 +52,8 @@ func _ready() -> void:
 		push_warning(w)
 	plan_ctx = PlanContext.new()
 	prices.changed.connect(plan_ctx.notify_changed)
+	colors = ColorIndex.new()
+	colors.start(db, assets)
 	boot_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	_autosave_timer = Timer.new()
 	_autosave_timer.wait_time = 15.0
@@ -150,6 +154,8 @@ func reload_assets() -> void:
 	## an open layout gets corrected footprints as one undoable step.
 	assets.load_all(db)
 	var catalogue_changed := _apply_catalog_overrides()
+	if colors != null:
+		colors.start(db, assets)   # another pack, other art: measure (or reuse the cache)
 	var old_maps := maps.duplicate()
 	var old_map := map
 	var old_sig := _world_signature()
@@ -452,3 +458,9 @@ func toast(text: String, kind: String = "info") -> void:
 	notify.emit(text, kind)
 	if kind == "error":
 		push_warning(text)
+
+
+func _exit_tree() -> void:
+	# Let a running colour measurement finish before the app goes away.
+	if colors != null:
+		colors.wait()

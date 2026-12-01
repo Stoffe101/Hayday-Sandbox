@@ -189,6 +189,10 @@ def main() -> int:
         item["data_status"] = conf
         item["sources"] = [s for s in [r.get("source")] if s]
         notes = r.get("notes", "")
+        # Russian wiki text in the notes (sanctuary animal names): English for display
+        for ru, en in sorted((ov.get("note_translations") or {}).items(), key=lambda kv: -len(kv[0])):
+            if not ru.startswith("_"):
+                notes = notes.replace(ru, en)
         if o.get("note"):
             notes = (o["note"] + " | " + notes) if notes else o["note"]
         if notes:
@@ -196,7 +200,12 @@ def main() -> int:
         if o.get("aliases"):
             item["aliases"] = o["aliases"]
         if "[" in r["name"]:
-            item.setdefault("tags", []).append(re.search(r"\[(.*?)\]", r["name"]).group(1))
+            tag = re.search(r"\[(.*?)\]", r["name"]).group(1)
+            if tag.lower().startswith("ru:"):
+                # a Russian wiki name: searchable (alias), never shown
+                item.setdefault("aliases", []).append(tag[3:].strip())
+            else:
+                item.setdefault("tags", []).append(tag)
         sections.setdefault(FILES[cat], []).append(item)
         stats["total"] += 1
     # Extra hand-authored items (originals or missing facts), from overrides.

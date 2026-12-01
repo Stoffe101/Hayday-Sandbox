@@ -28,7 +28,7 @@ signal landmark_selected(id: String)
 ## Symmetry settings changed (see `symmetry`).
 signal tools_changed
 
-const TOOLS := ["select", "place", "erase", "pick", "land", "annotate", "pan"]
+const TOOLS := ["select", "place", "erase", "pick", "land", "annotate", "pan", "measure"]
 const OBSTACLE_MOVE_TEXT := "Obstacles can't be moved in Hay Day — remove it and place it again"
 const OBSTACLE_ROTATE_TEXT := "Obstacles can't be rotated in Hay Day"
 
@@ -50,7 +50,12 @@ var selection_region: TileRegion = null
 ## the area along; any other change that takes a selected object off it drops it.
 var _region_origins: Dictionary = {}
 var tool: String = "select"
-var brush: String = "single"     ## single | line | rect   (place tool)
+var brush: String = "single"     ## single | line | rect | outline | scatter   (place tool)
+## Scatter brush: the items it mixes (empty = the picked item), how full, which arrangement.
+var scatter_mix: Array = []
+var scatter_density := 0.35
+var scatter_seed := 1
+var last_scatter := {}           ## {"area": Rect2i, "version": stack version after it} — for Re-roll
 var active_item: String = ""
 var place_flipped := false
 var place_variant := ""
@@ -730,6 +735,100 @@ func group_selection() -> void:
 	message.emit("Grouped %d objects — click any member to select the group" % uids.size(), "info")
 
 
+func set_hidden_selection(on: bool) -> int:
+	## Hide (or show) the selected objects — whole groups when a group is selected.
+	## A view aid: they keep their tiles and cost; one undo step.
+	var uids: Array = []
+	var vals: Array = []
+	for o: PlacedObject in selected_objects():
+		if o.hidden != on:
+			uids.append(o.uid)
+			vals.append(on)
+	if uids.is_empty():
+		return 0
+	execute(EditCommands.SetProperty.new(uids, "hidden", vals, ("Hide %d object%s" if on else "Show %d object%s") % [uids.size(), "" if uids.size() == 1 else "s"]))
+	return uids.size()
+
+
+func set_group_hidden(gid: int, on: bool) -> int:
+	var uids: Array = []
+	var vals: Array = []
+	for o: PlacedObject in layout.objects.values():
+		if o.group_id == gid and o.hidden != on:
+			uids.append(o.uid)
+			vals.append(on)
+	if uids.is_empty():
+		return 0
+	execute(EditCommands.SetProperty.new(uids, "hidden", vals, ("Hide group" if on else "Show group")))
+	return uids.size()
+
+
+func hidden_uids() -> Array:
+	var out: Array = []
+	for o: PlacedObject in layout.objects.values():
+		if o.hidden:
+			out.append(o.uid)
+	return out
+
+
+func show_all_hidden() -> int:
+	var uids := hidden_uids()
+	if uids.is_empty():
+		return 0
+	var vals: Array = []
+	vals.resize(uids.size())
+	vals.fill(false)
+	execute(EditCommands.SetProperty.new(uids, "hidden", vals, "Show all hidden objects"))
+	return uids.size()
+
+
+func group_name(gid: int) -> String:
+	var g: Variant = layout.groups.get(gid, {})
+	var n := str((g as Dictionary).get("name", "")) if g is Dictionary else ""
+	return n if not n.strip_edges().is_empty() else "Group %d" % gid
+
+
+func rename_group(gid: int, name: String) -> bool:
+	## One undo step; the name is trimmed and never empty.
+	var n := name.strip_edges().replace("\n", " ").left(60)
+	if n.is_empty() or not _group_has_members(gid):
+		return false
+	execute(EditCommands.SetGroupName.new(gid, group_name(gid), n))
+	return true
+
+
+func _group_has_members(gid: int) -> bool:
+	for o: PlacedObject in layout.objects.values():
+		if o.group_id == gid:
+			return true
+	return false
+
+
+func groups_list() -> Array:
+	## [{id, name, count}] of the groups that have objects, sorted by name.
+	var counts := {}
+	for o: PlacedObject in layout.objects.values():
+		if o.group_id != 0:
+			counts[o.group_id] = int(counts.get(o.group_id, 0)) + 1
+	var out: Array = []
+	var hidden := {}
+	for o: PlacedObject in layout.objects.values():
+		if o.group_id != 0 and o.hidden:
+			hidden[o.group_id] = int(hidden.get(o.group_id, 0)) + 1
+	for gid in counts:
+		out.append({"id": int(gid), "name": group_name(int(gid)), "count": int(counts[gid]), "hidden": int(hidden.get(gid, 0))})
+	out.sort_custom(func(a, b): return str(a["name"]).naturalnocasecmp_to(str(b["name"])) < 0)
+	return out
+
+
+func select_group(gid: int) -> void:
+	var uids: Array = []
+	for o: PlacedObject in layout.objects.values():
+		if o.group_id == gid:
+			uids.append(o.uid)
+	select(uids, false, false)
+
+
 func ungroup_selection() -> void:
 	if _refuse_if_landmark("group"):
 		return
@@ -774,6 +873,20 @@ func copy_selection() -> int:
 			"variant": o.variant, "planned": o.planned, "note": o.note, "size": o.size,
 			"group": o.group_id})
 	return clipboard.size()
+
+
+func flip_clipboard() -> int:
+	## R while pasting: rotates (mirrors) every copy in the clipboard whose item can be
+	## rotated, each in place like R on placed objects. Returns how many rotated.
+	var n := 0
+	for c in clipboard:
+		var it := db.get_item(str(c["item"]))
+		if it == null or not it.flippable:
+			continue
+		c["flipped"] = not bool(c["flipped"])
+		c["size"] = it.size_for(bool(c["flipped"]))
+		n += 1
+	return n
 
 
 func cut_selection() -> int:
@@ -854,6 +967,79 @@ func place_objects(objs: Array, label: String, mirror: bool = false) -> Array:
 	var cmd := EditCommands.AddObjects.new(ok, label)
 	execute(cmd)
 	return cmd.added_uids()
+
+
+func scatter_items() -> Array:
+	## The scatter brush's mix: the chosen items, else the picked one.
+	var out: Array = []
+	for id in scatter_mix:
+		var it := db.get_item(str(id))
+		if it and it.can_place():
+			out.append(it)
+	if out.is_empty():
+		var a := db.get_item(active_item)
+		if a:
+			out.append(a)
+	return out
+
+
+func scatter_plan(area: Rect2i) -> Array:
+	return Scatter.plan(layout, map, scatter_items(), area, scatter_density, scatter_seed)
+
+
+func scatter_place(area: Rect2i) -> int:
+	## Places the planned arrangement (one undo step); remembered for Re-roll.
+	var objs: Array = []
+	for e: Dictionary in scatter_plan(area):
+		var it: ItemDef = e["item"]
+		var o := PlacedObject.new()
+		o.item_id = it.id
+		o.origin = e["origin"]
+		o.flipped = bool(e["flipped"])
+		o.size = it.size_for(o.flipped)
+		o.planned = place_planned
+		objs.append(o)
+	if objs.is_empty():
+		message.emit("Nothing fits there", "warn")
+		return 0
+	place_objects(objs, "Scatter %d objects" % objs.size())
+	last_scatter = {"area": area, "version": stack.version}
+	return objs.size()
+
+
+func can_reroll() -> bool:
+	return not last_scatter.is_empty() and int(last_scatter.get("version", -1)) == stack.version
+
+
+func scatter_reroll() -> int:
+	## Replaces the last scatter (if it is still the latest edit) with a new arrangement.
+	if not can_reroll():
+		return 0
+	stack.undo()
+	scatter_seed += 1
+	return scatter_place(last_scatter["area"])
+
+
+func free_runs(t: Vector2i) -> Vector2i:
+	## Ruler hover: how many free, buildable tiles run through `t` along x and along y
+	## (0 when the tile itself isn't free).
+	if not PlacementRules.check_rect(layout, map, Rect2i(t, Vector2i.ONE)).ok:
+		return Vector2i.ZERO
+	var runs := Vector2i.ONE
+	for axis in [Vector2i(1, 0), Vector2i(0, 1)]:
+		var n := 1
+		for dir in [1, -1]:
+			var p: Vector2i = t + axis * dir
+			var guard := 0
+			while guard < 400 and PlacementRules.check_rect(layout, map, Rect2i(p, Vector2i.ONE)).ok:
+				n += 1
+				p += axis * dir
+				guard += 1
+		if axis.x == 1:
+			runs.x = n
+		else:
+			runs.y = n
+	return runs
 
 
 func make_object(item: ItemDef, origin: Vector2i) -> PlacedObject:

@@ -19,7 +19,14 @@ Status: ✅ implemented & tested · 🟡 implemented, partially verified · ⬜ 
 * ✅ English names only: the public catalogue's own translations for the 35 items the wiki only names in Russian
   (marked unofficial; the Russian names still find them in search), replaced by the game's own English text when
   a private pack built from your client is installed (docs/ITEM_DATABASE.md "Names")
-* ✅ Favourites (right-click), recently placed, sort by relevance/name/level/size
+* ✅ Favourites (right-click a tile, or ☆ Favourite in the inspector / the farm's right-click menu) in **your own
+  folders**: chips above the grid (All · Unsorted · your folders · ＋); right-click a chip to rename, move or delete it
+  (its items stay favourites); drag a tile onto a chip or use "Move to folder"; kept in the settings
+* ✅ **Keyword and colour search**: what an item is (bench → seat, lantern → light, ditch → water…), season and event
+  words, plurals and spellings ("flowers", "grey"/"gray"), several words narrow it down ("pink flowers"); colours are
+  measured from the installed art in the background (cached; no new pack needed) and ranked by how much of the art
+  has that colour; a row of colour swatches filters by colour
+* ✅ Recently placed, sort by relevance/name/level/size
 * ✅ Filters: fits my level, trusted sizes only, hide reference-only, only items with their own art
 * ✅ Thumbnail grid with progressive loading, detail card with size/level/price/status badges
 * ✅ Every tile shows the price of the next copy in this design (coin / diamond / voucher / pearl mark; ↑ when the
@@ -49,11 +56,25 @@ Status: ✅ implemented & tested · 🟡 implemented, partially verified · ⬜ 
 * ✅ Shift/Ctrl+click add, double-click selects all of a type, select all; click again to select the object behind; right-click "Objects here"
 * ✅ Drag-move single/multi/groups with live preview, hysteresis, per-tile validity and blocker outlines; invalid drops snap back with a reason, or (Alt / setting) jump to the nearest free spot
 * ✅ Layout tools: symmetry placement (3 mirror lines), repeat arrays, align, equal spacing, fence/path line and outline brushes, stamps (`.hdstamp`, export/import)
-* ✅ Place: click, paint strokes, Shift line, Ctrl/“Fill” rectangle, repeat placement; per-tile green/red/orange preview with reasons
+* ✅ Place: click, paint strokes (every tile between pointer events too, as a chain whose pieces share an edge, so
+  quick or diagonal strokes of paths, ditches and fences join), Shift line, Ctrl/“Fill” rectangle, repeat placement;
+  per-tile green/red/orange preview with reasons
 * ✅ Erase click/stroke, Shift-drag area clear; eyedropper (I / Alt+click)
 * ✅ Rotate (mirror, swaps W×H) only for items the game allows — including the Barn and the Silo (square, so their
   tiles stay put); rotating into a conflict is allowed and flagged (matches the game's Dec 2025 behaviour)
-* ✅ Copy / cut / paste stamp / duplicate; group / ungroup (clicking a member selects the group); lock / unlock
+* ✅ Copy / cut / paste stamp / duplicate — a press-and-drag while pasting paints copies along the stroke (copied path,
+  ditch or fence pieces join up); R while pasting rotates the copy, not the original
+* ✅ Group / ungroup (clicking a member selects the group; **click it again to pick just that member** — move, rotate
+  or delete it on its own; "Select whole group" goes back); **group names** (inspector, one undo step each) and a
+  Farm-tab list of groups by name with a show / hide eye per group; lock / unlock
+* ✅ **Hide objects or whole groups** (Ctrl+H, inspector, right-click): not drawn, still on their tiles and in the
+  budget; a dashed outline stays on the ground, a click on it selects them; Farm tab › Show all hidden; saved with the
+  layout — design behind a tree without deleting it
+* ✅ **Inspector**: ☆ Favourite, Hide, and **Similar items** (same size, category, colours, kind) — click one to place it
+* ✅ **Where it fits** (W while placing): light-blue tiles wherever a click would place the picked item
+* ✅ **Scatter brush** (place tool › Scatter): drag an area, a random mix of chosen items fills it at the set density,
+  only where they may stand; Re-roll swaps in another arrangement; one undo step
+* ✅ **Ruler** (U): drag to measure in tiles; hover to see how much free ground runs each way from a tile
 * ✅ Planned (future) objects; editor-only reserved-space markers
 * ✅ Fences and paths auto-connect per item (16 shapes), graceful degradation for packs with fewer shapes — also the
   Ditch, Creek, Canal, Minigolf practice track, Leafy path and Card game fence. Shapes follow every edit (place,
@@ -153,8 +174,10 @@ unless noted.
   **Remaining cost** (also deducts copies bought during the project).
 * ✅ A warning next to the total counts unknown prices, items that can't be bought and unknown ownership; click it
   for the breakdown. The ⋮ menu shows or hides the breakdown, shrinks it to one line, moves it to another corner,
-  opens the Budget tab or hides it (View tab › Planning layers › Budget chip brings it back). Size, corner,
+  opens the Budget tab or hides it — the top bar's wallet button or Shift+B brings it back. Size, corner,
   mode and scope are remembered in the settings.
+* ✅ **Budget limit** (⋮ › Set budget limit…, saved in the layout, one undo step): the card says how much is left, or
+  in red how far over the whole design is, in the card's current mode.
 
 ### Plan panel (J)
 * ✅ Opens in the inspector's place on the right (J, the top-bar strip, or Esc / J / X to close). Tabs: Budget,

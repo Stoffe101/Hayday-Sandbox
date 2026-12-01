@@ -48,6 +48,13 @@ func start(db: ItemDatabase, assets: AssetLibrary) -> void:
 		if src.is_empty():
 			_apply_art(str(art), {})
 			continue
+		if src.get("colors") is Dictionary:
+			var given := {}
+			for c in src["colors"]:
+				if ItemKeywords.COLORS.has(str(c)):
+					given[str(c)] = clampf(float(src["colors"][c]), 0.0, 1.0)
+			_apply_art(str(art), given)
+			continue
 		var key := str(src["key"])
 		if not _arts_by_key.has(key):
 			_arts_by_key[key] = []
@@ -81,12 +88,9 @@ func _work(jobs: Array, gen: int, t0: int) -> void:
 	var out := {}
 	for j in jobs:
 		var path := str(j["path"])
-		if not FileAccess.file_exists(path):
-			continue
-		var img := Image.load_from_file(path)
-		if img == null or img.is_empty():
-			continue
-		out[str(j["key"])] = ItemKeywords.color_shares(img)
+		var img: Image = Image.load_from_file(path) if FileAccess.file_exists(path) else null
+		# Unreadable: remembered as "no colour" so it isn't retried at every start.
+		out[str(j["key"])] = ItemKeywords.color_shares(img) if img != null and not img.is_empty() else {}
 	_apply_results.call_deferred(out, gen, (Time.get_ticks_usec() - t0) / 1000.0)
 
 

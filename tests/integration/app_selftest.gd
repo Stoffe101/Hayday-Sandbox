@@ -2975,6 +2975,7 @@ func _color_search_check() -> void:
 			with_art += 1
 			if not it.colors.is_empty():
 				coloured += 1
+	var measured_first := App.colors.last_measured
 	print("  COLORS measured %d files in %.0f ms (%d of %d items coloured)" % [App.colors.last_measured, App.colors.last_ms, coloured, with_art])
 	check(with_art > 0 and coloured * 10 >= with_art * 9, "colours are measured for the items with art (%d of %d)" % [coloured, with_art])
 	var yellow := App.db.search("yellow")
@@ -2991,7 +2992,10 @@ func _color_search_check() -> void:
 		all_yellow = all_yellow and App.db.get_item(id).has_color("yellow")
 	check(cat._ids.size() >= 10 and all_yellow, "the yellow swatch lists only yellow items (%d)" % cat._ids.size())
 	cat.set_color_filter("")
-	check(FileAccess.file_exists(ColorIndex.CACHE_PATH), "the measured colours are cached")
+	if measured_first > 0:
+		check(FileAccess.file_exists(ColorIndex.CACHE_PATH), "the measured colours are cached")
+	else:
+		check(coloured > 0, "the pack supplied the colours (nothing to measure or cache)")
 	App.colors.start(App.db, App.assets)
 	App.colors.wait()
 	await _frames(2)

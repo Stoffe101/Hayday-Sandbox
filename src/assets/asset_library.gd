@@ -558,8 +558,13 @@ func preview_source(art_key: String) -> Dictionary:
 		if rel.is_empty():
 			return {}
 		var path := str(p["base"]).path_join(rel)
-		return {"path": ProjectSettings.globalize_path(path) if path.begins_with("user://") or path.begins_with("res://") else path,
+		var out := {"path": ProjectSettings.globalize_path(path) if path.begins_with("user://") or path.begins_with("res://") else path,
 			"res": path, "key": "%s|%s|%s" % [p["id"], p.get("version", ""), rel]}
+		# A pack may carry the colours already (the built-in placeholders do: exported
+		# builds can't read their PNGs).
+		if e.get("colors") is Dictionary:
+			out["colors"] = e["colors"]
+		return out
 	return {}
 
 

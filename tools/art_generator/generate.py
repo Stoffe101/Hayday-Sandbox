@@ -180,6 +180,20 @@ def main() -> int:
             if imp.exists():
                 imp.unlink()
             removed += 1
+    # Colour families of each sprite for colour search (the app's ItemKeywords.colors_of,
+    # same rules): measured here so exported builds, which can't read the PNGs, have them.
+    from colors import color_shares  # noqa: PLC0415
+    measured: dict[str, dict] = {}
+    for key, e in sprites.items():
+        f = str(e.get("file", ""))
+        if not f:
+            continue
+        if f not in measured:
+            measured[f] = color_shares(out / f)
+        if measured[f]:
+            e["colors"] = measured[f]
+        else:
+            e.pop("colors", None)
     pack = {
         "format": "hayday-sandbox-asset-pack",
         "schema_version": 1,

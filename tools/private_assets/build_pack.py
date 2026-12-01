@@ -203,7 +203,14 @@ CURATED = {
 # Client exports whose idle frame bakes in a HUD bubble (upgrade arrow) that must be removed.
 STRIP_OVERLAY_RE = re.compile(r"^(silo|shed)_\d+$")
 # Top-level child instances that are HUD, not art (measured on 1.73.89: only silo_* / shed_* carry "UIUpgrade").
-HUD_INSTANCE_RE = re.compile(r"^(UI[A-Z].*|silo_capacity)$")
+HUD_INSTANCE_RE = re.compile(r"^(UI[A-Z].*|silo_capacity|HelpSign)$")
+# The game's "help" sign (a dead tree / bush asks neighbours for help): not part of the object.
+HELP_SIGN_SC_RE = re.compile(r"^fruit_trees")
+# Crops a field can grow (fields.csv rows besides the empty field): the frames of each crop_* export are its growth
+# stages: 0-2 growing, 3 the clip's "Ripe" child; frame 4 ("Harvest") is the bare ground of the harvest animation.
+# (variant suffix, root frame, stage name) -> field variants "crop_<crop>_<suffix>".
+CROP_STAGES = (("s1", 0, "Stage 1"), ("s2", 1, "Stage 2"), ("s3", 2, "Stage 3"), ("ripe", 3, "Ripe"))
+CROP_RENDER_REV = 1
 # Client .sc files whose exports are map objects (unreferenced exports there are "object-like").
 OBJECT_SC_RE = re.compile(r"^(buildings_new|decos\d\d.*|fruit_trees.*|nature_new|fishing_area_buildings_and_decos|"
 	r"train_buildings|train_nature|whitehouse_skins|rss_skins|nh_object|seasonal_creatures|farmpass|placeholders)$")
@@ -1472,6 +1479,81 @@ def _render_gatherer_middle(X, swf, rend, spec: dict) -> tuple:
 	return img, origin, warns + [f"nests at locators {sorted(k for _, k, _, _, _ in placed)} (DepthOffset order)"]
 
 
+def crop_stage_renders(root: Path, version: str, gd: dict) -> list[dict]:
+	"""The growth stages of every crop a field can grow (CROP_STAGES of each fields.csv crop_* export), rendered like
+	the other client exports (scale 1.5, 3 px per world px) and cached in <root>/raw/apk_sprites_crops/<version>/.
+	[{crop, export, sc, name (English client text, else the table name), unlock_level, stage, stage_name, frame,
+	path, origin, scale}]; [] without game data, cached renders only without the extractor."""
+	t = (gd.get("tables") or {}).get("fields") if gd else None
+	if not t:
+		return []
+	crops = []
+	for e in t["entries"]:
+		r = e["rows"][0]
+		ex, sc = r.get("ExportName", ""), Path(r.get("FileName", "")).stem
+		if not ex.startswith("crop_") or not sc:
+			continue
+		lv = str(r.get("UnlockLevel", "")).strip()
+		en = (gd.get("texts_en", {}).get(r.get("TID", ""), "") or "").strip()
+		name = en if texts_lang.is_english(en) else re.sub(r"(?<=[a-z])(?=[A-Z])", " ", e["Name"])
+		crops.append({"crop": ex[len("crop_"):], "export": ex, "sc": sc, "name": name,
+			"unlock_level": int(lv) if lv.isdigit() else -1})
+	out_dir = root / "raw" / "apk_sprites_crops" / version
+	idx_p = out_dir / "index.json"
+	index = read_json(idx_p, {}) or {}
+
+	def cached(c: dict, frame: int) -> dict | None:
+		e = index.get(f"{c['export']}@{frame}")
+		return e if e and e.get("render_rev") == CROP_RENDER_REV and (out_dir / e["file"]).exists() else None
+
+	todo = collections.defaultdict(list)
+	for c in crops:
+		for st in CROP_STAGES:
+			if cached(c, st[1]) is None:
+				todo[c["sc"]].append((c, st[1]))
+	if todo:
+		X = _load_extractor()
+		sc_dir = root / "raw" / "apk_extracted" / version / "assets" / "sc"
+		if X is None or not sc_dir.is_dir():
+			log("crop stages: extractor or client files unavailable; cached renders only")
+		else:
+			cache = ScCache(X, sc_dir)
+			out_dir.mkdir(parents=True, exist_ok=True)
+			n = 0
+			for sc, wanted in sorted(todo.items()):
+				swf = cache.get(sc)
+				if swf is None:
+					continue
+				ids = {nm: i for i, nm in swf.exports}
+				for c, frame in wanted:
+					oid = ids.get(c["export"])
+					clip = swf.clips.get(oid) if oid is not None else None
+					if clip is None or len(clip.frames) <= frame:
+						continue
+					rend = X.Renderer(swf)
+					ops, _warns = rend.display_list(oid, frame)
+					img, origin = rend.render(ops, 1.5)
+					if img is None:
+						continue
+					fn = f"{c['export']}@{frame}.png"
+					img.save(out_dir / fn)
+					index[f"{c['export']}@{frame}"] = {"file": fn, "sc": sc, "export": c["export"], "frame": frame,
+						"origin": [round(origin[0], 2), round(origin[1], 2)], "size": list(img.size), "scale": 1.5,
+						"render_rev": CROP_RENDER_REV}
+					n += 1
+				cache.drop(sc)
+			write_json(idx_p, index)
+			log(f"crop stages: {n} renders -> {out_dir}")
+	out = []
+	for c in crops:
+		for suffix, frame, label in CROP_STAGES:
+			e = cached(c, frame)
+			if e is not None:
+				out.append({**c, "stage": suffix, "stage_name": label, "frame": frame, "path": str(out_dir / e["file"]),
+					"origin": e["origin"], "scale": float(e["scale"])})
+	return out
+
+
 def derived_renders(root: Path, version: str, gd: dict, curation: dict) -> dict:
 	"""Client renders that differ from the extractor's plain export render, cached in <root>/raw/apk_sprites_clean/
 	<version>/<sc>/<export>.png + index.json (same fields as the extractor, plus "derived" and "render_rev"):
@@ -1501,6 +1583,24 @@ def derived_renders(root: Path, version: str, gd: dict, curation: dict) -> dict:
 		for ex in (read_json(scd / "index.json", {}) or {}):
 			if STRIP_OVERLAY_RE.match(ex):
 				targets[scd.name][ex] = {"derived": "hud_free"}
+	# Dead fruit trees / bushes carry the game's help sign as a child clip: rendered without it.
+	X0 = _load_extractor()
+	if X0 is not None and sc_dir.is_dir():
+		cache0 = ScCache(X0, sc_dir)
+		for f in sorted(sc_dir.glob("*.sc")):
+			if f.stem.endswith("_tex") or not HELP_SIGN_SC_RE.match(f.stem):
+				continue
+			try:
+				swf0 = cache0.get(f.stem, textures=False)
+			except Exception:  # noqa: BLE001 - an unreadable file just keeps its plain renders
+				continue
+			if swf0 is None:
+				continue
+			for oid, ex in swf0.exports:
+				cl = swf0.clips.get(oid)
+				if cl is not None and any(n and HUD_INSTANCE_RE.match(n) for n in cl.names):
+					targets[f.stem][ex] = {"derived": "hud_free"}
+			cache0.drop(f.stem)
 	for spec in gatherer_nest_specs(gd):
 		if spec["nest_sc"] == spec["sc"]:
 			targets[spec["sc"]][spec["middle"]] = {"derived": "gatherer_nests", **spec}
@@ -2421,7 +2521,38 @@ class Builder:
 						done[ck] = piece
 					ent["connections"][str(mask)] = {"piece": done[ck], "source_key": ck}
 			self.entries[key] = {"item": iid, "entry": ent}
+		self._crop_jobs(jobs)
 		return jobs
+
+	def _crop_jobs(self, jobs: list[dict]) -> None:
+		"""Crops on fields: each crop's growth stages (crop_stage_renders) become variants of the field's client art,
+		"crop_<crop>_<stage>", carrying the crop's English name, stage and unlock level for the app's crop picker.
+		Same registration point as the empty field (the crop exports share its ground), so the same anchor rule."""
+		it = self.cat.by_id.get("field")
+		key = it["art_key"] if it else None
+		e = self.entries.get(key) if key else None
+		if e is None or (e["entry"].get("source") or {}).get("kind") != "apk":
+			return
+		ver = self.game_version or ""
+		stages = crop_stage_renders(self.root, ver, self.gd) if ver else []
+		if not stages:
+			return
+		pd = self.packdir
+		ent = e["entry"]
+		vents = ent.setdefault("variants", {})
+		fp = tuple(it["fp"])
+		for c in stages:
+			vid = f"crop_{c['crop']}_{c['stage']}"
+			anchor = self._apk_anchor({"apk": {"origin": c["origin"], "scale": c["scale"]}}, fp)
+			rel = f"items/{key}__{slug(vid, 40)}.webp"
+			trel = f"thumbs/{key}__{slug(vid, 40)}.webp"
+			jobs.append({"id": f"{key}|v|{vid}", "src": c["path"], "anchor": list(anchor), "ppw": 2.0 * c["scale"], "rel": rel,
+				"out": str(pd / rel), "mirror": False, "strip_overlay": False, "max_ppw": MAX_PPW, "thumb": str(pd / trel),
+				"thumb_rel": trel})
+			vents[vid] = {"source": {"key": f"apk:{ver}/{c['sc']}/{c['export']}@{c['frame']}", "kind": "apk"},
+				"auto_anchor": False, "crop": c["crop"], "crop_name": c["name"], "stage": c["stage"],
+				"stage_name": c["stage_name"], "name": f"{c['name']} · {c['stage_name']}", "unlock_level": c["unlock_level"]}
+		log(f"crops on fields: {len(stages)} growth-stage variants of {len({c['crop'] for c in stages})} crops")
 
 	def _layers_for(self, go: dict, level: dict | None, gfp) -> tuple[list, tuple]:
 		"""Layer list for multi-export objects; anchor relative to the shared registration point."""
@@ -2633,7 +2764,8 @@ class Builder:
 					if not vr or "error" in vr:
 						continue
 					vs[vid] = {"file": vr["file"], "anchor": vr["anchor"], "pixels_per_world_px": vr["ppw"],
-						**layer_fields(vr), "thumb": vr.get("thumb"), "auto_anchor": vd["auto_anchor"], "source": vd["source"]}
+						**layer_fields(vr), "thumb": vr.get("thumb"), "auto_anchor": vd["auto_anchor"], "source": vd["source"],
+						**{f: vd[f] for f in ("crop", "crop_name", "stage", "stage_name", "name", "unlock_level") if f in vd}}
 				if vs:
 					out["variants"] = vs
 			if ent.get("connections"):

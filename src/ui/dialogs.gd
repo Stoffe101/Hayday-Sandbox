@@ -49,6 +49,7 @@ const SHORTCUTS := [
 	["J", "Open / close the Plan panel (Budget · Areas · Phases · Shop · Build · Guide · Accuracy)"],
 	["Budget card (canvas corner)", "What the selection, area, phase or farm costs, and whether your recorded balance covers it; ⌄ opens the breakdown, ⋮ moves or shrinks it or sets a budget limit"],
 	["Shift+B / wallet button", "Show / hide the budget card"],
+	["K / checklist button", "Level checklist: what you can still place at your farm level (buildings, animal homes, fields, trees)"],
 	["Area tool: drag", "Rectangle area (Plan › Areas › Rectangle)"],
 	["Area tool: click corners", "Polygon area; double-click, Enter or the first corner closes it, Backspace removes a corner"],
 	["Esc (planning)", "Cancel the area tool, then close the Plan panel"],

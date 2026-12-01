@@ -18,6 +18,10 @@ signal expand_requested(expand: bool)     ## rail button / collapse button
 const RAIL_W := 40.0
 const TILE_MIN := 76.0
 const TILE_MAX := 104.0
+## Room between the tiles and the list's scroll bar, and how far the bar sits out in
+## the panel's padding: a click on the right edge of a tile must not hit the bar.
+const SCROLL_GAP := 10.0
+const SCROLL_OUT := 8.0
 const NAME_LINES := 2
 
 var _search: LineEdit
@@ -166,7 +170,13 @@ func _ready() -> void:
 	_fav_bar.add_theme_constant_override("v_separation", 4)
 	_fav_bar.visible = false
 	v.add_child(_fav_bar)
-	v.add_child(_list)
+	# The list reaches into the panel's right padding, so the scroll bar sits at the
+	# panel's edge, away from the tiles.
+	var list_box := MarginContainer.new()
+	list_box.add_theme_constant_override("margin_right", -int(SCROLL_OUT))
+	list_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	list_box.add_child(_list)
+	v.add_child(list_box)
 	_empty = UI.label("", "Dim", true)
 	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_empty.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -269,8 +279,10 @@ func _on_rail(key: String) -> void:
 		_scope = id
 		_category = ""
 	else:
-		# A category narrows the current scope (all / favourites / recent).
-		_category = "" if _category == id and not _collapsed else id
+		# A category tab shows that whole category: it leaves Favourites / Recent
+		# (narrowing them read as a mislabelled tab, "Favourites · Structures").
+		_category = "" if _category == id and _scope == "all" and not _collapsed else id
+		_scope = "all"
 	_sync_rail()
 	refresh()
 	if _collapsed:
@@ -509,10 +521,11 @@ func _fit_columns() -> void:
 	if _list == null or _list.size.x <= 0.0:
 		return
 	# ItemList wraps a row once (column width + h_separation) * n exceeds its
-	# width minus the panel margins and the scroll bar.
+	# width minus the panel margins and the scroll bar. SCROLL_GAP stays free in
+	# front of the bar (a click there still picks the last column's tile).
 	var sb := _list.get_theme_stylebox("panel")
 	var hsep := float(_list.get_theme_constant("h_separation"))
-	var fit := _list.size.x - (sb.get_minimum_size().x if sb else 4.0) - _list.get_v_scroll_bar().get_combined_minimum_size().x - 1.0
+	var fit := _list.size.x - (sb.get_minimum_size().x if sb else 4.0) - _list.get_v_scroll_bar().get_combined_minimum_size().x - 1.0 - SCROLL_GAP
 	var cols := maxi(1, int(floor(fit / (TILE_MIN + hsep))))
 	var w := int(floor(fit / cols - hsep))
 	w = clampi(w, int(TILE_MIN) - 16, int(TILE_MAX))

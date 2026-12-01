@@ -411,6 +411,13 @@ func variants_of(art_key: String) -> Array:
 	return out
 
 
+func variant_entries(art_key: String) -> Dictionary:
+	## The winning pack's variant entries for this art key ({} if none), with any
+	## metadata they carry (crop variants: CropVariants).
+	var v: Variant = entry_of(art_key).get("variants")
+	return v if v is Dictionary else {}
+
+
 func default_variant_of(art_key: String) -> String:
 	return str(entry_of(art_key).get("default_variant", ""))
 

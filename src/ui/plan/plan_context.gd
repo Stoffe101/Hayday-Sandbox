@@ -40,6 +40,9 @@ signal request_calibration
 signal request_area_stamp(area_id: String)
 ## Ask for the "My real farm" dialog (BaselineDialog), e.g. from the compare toggle.
 signal request_baseline
+## Pick an item for placing (Level checklist "+"): main.gd selects it in the
+## catalogue and switches to the place tool.
+signal request_pick_item(item_id: String)
 ## Cost mode, budget scope, active area / phase, guide step or a planning layer
 ## changed (view state, not document data; `changed` follows as well).
 signal view_changed

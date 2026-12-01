@@ -426,6 +426,7 @@ func _integration() -> void:
 	await _budget_card_check()
 	await _hide_check()
 	await _tools_check()
+	await _level_checklist_check()
 	_samples_fit_check()
 	await _motion_check()
 	await _world_art_check()
@@ -675,6 +676,7 @@ func _asset_pack_check() -> void:
 	var save_rep := LayoutIO.LoadReport.new()
 	var round_trip := LayoutIO.from_dict(LayoutIO.to_dict(s.layout), App.db, save_rep)
 	check(round_trip.get_obj(uid) != null and round_trip.get_obj(uid).variant == "winter", "variant is saved with the layout")
+	await _crop_checks()
 	# Asset Manager: Ctrl+Shift+A, anchor edit -> overrides.json -> renderer.
 	s.select([uid])
 	_key(KEY_A, true, true)
@@ -2657,6 +2659,34 @@ func _catalog_input_check() -> void:
 	s.clear_selection()
 	var steps0 := s.stack.size()
 	main.set_catalog_expanded(true)
+	# Scroll bar away from the tiles: a click on a tile's right edge picks the tile.
+	cat._search.text = ""
+	cat.refresh()
+	await _frames(3)
+	var bar: VScrollBar = cat._list.get_v_scroll_bar()
+	bar.value = 0.0   # an item picked earlier scrolls the list to it; the tiles measured are at the top
+	await _frames(1)
+	var right := 0.0
+	var right_i := -1
+	var hs := float(cat._list.get_theme_constant("h_separation"))
+	for i in mini(cat._ids.size(), 12):
+		# The drawn tile (hover / selection box): the item rect plus half the column gap.
+		var ir: Rect2 = cat._list.get_item_rect(i, false)
+		if ir.end.x + hs * 0.5 > right:
+			right = ir.end.x + hs * 0.5
+			right_i = i
+	var gap := bar.position.x - right
+	var to_edge: float = cat.get_global_rect().end.x - bar.get_global_rect().end.x
+	# The bar used to end 14 px inside the panel (12 px panel padding + the list's 2 px margin).
+	check(bar.visible and gap >= CatalogPanel.SCROLL_GAP - 1.0 and to_edge <= 14.0 - CatalogPanel.SCROLL_OUT + 0.5,
+		"the catalogue's scroll bar is %d px from the tiles and %d px from the panel edge" % [int(gap), int(to_edge)])
+	if right_i >= 0:
+		var rr: Rect2 = cat._list.get_item_rect(right_i, false)
+		_push_click(cat._list.get_global_transform_with_canvas() * Vector2(rr.end.x - 2.0, rr.get_center().y))
+		await _frames(2)
+		check(s.active_item == cat._ids[right_i] and bar.value == 0.0,
+			"a click on the right edge of a right-column tile picks it, not the scroll bar (%s)" % s.active_item)
+		s.set_tool("select")
 	cat._search.text = "berry bush"   # Blackberry, Blueberry, Raspberry: another item starts with R
 	cat.refresh()
 	await _frames(3)
@@ -2785,6 +2815,16 @@ func _favorites_check() -> void:
 	check("bench" in App.settings.get_v("favorites") and "apple_tree" in App.settings.get_v("favorites"), "deleting a folder keeps its items as favourites")
 	cat.set_fav_view(FavoriteFolders.UNSORTED)
 	check(cat._ids.size() == 2, "…now Unsorted (%s)" % str(cat._ids))
+	# A category tab after Favourites shows that whole category, titled as itself
+	# (it used to narrow the favourites: "Favourites · Structures").
+	cat._on_rail("cat:structures")
+	await _frames(1)
+	check(cat._scope == "all" and cat._category == "structures" and cat._scope_label.text == "Structures"
+		and not (cat._rail_btns["scope:favorites"] as Button).button_pressed and not cat._fav_bar.visible,
+		"a category tab after Favourites shows that category, not favourites (%s)" % cat._scope_label.text)
+	cat._on_rail("scope:favorites")
+	check(cat._scope == "favorites" and cat._category.is_empty() and cat._scope_label.text == "Favourites",
+		"…and Favourites again shows all favourites (%s)" % cat._scope_label.text)
 	# Clean up: the user's favourites as they were.
 	cat.set_fav_view(FavoriteFolders.ALL)
 	cat._on_rail("scope:all")
@@ -3136,6 +3176,125 @@ func _hide_check() -> void:
 		s.stack.undo()
 	s.clear_selection()
 	await _frames(2)
+
+
+func _crop_checks() -> void:
+	## Crops on fields (the synthetic pack's made-up crops): the inspector's Crop and Stage
+	## pickers for the selected fields (one undo step each, every field at once), and the
+	## crop of fields about to be placed.
+	print("Crops on fields")
+	var s := _s()
+	var field := App.db.get_item("field")
+	var steps0 := s.stack.size()
+	var at := _free_origin(field, Vector2i(30, 22))
+	var fu: Array = s.place_objects([s.make_object(field, at), s.make_object(field, at + Vector2i(1, 0)),
+		s.make_object(field, at + Vector2i(2, 0))], "selftest fields")
+	if fu.size() != 3:
+		check(false, "three fields placed for the crop checks")
+		return
+	var fobj := func(i: int) -> PlacedObject: return s.layout.get_obj(fu[i])
+	var all_v := func() -> Array: return fu.map(func(u): return s.layout.get_obj(u).variant)
+	s.select(fu)
+	main.inspector.show_tab(0)
+	main.inspector.rebuild()
+	var co: OptionButton = main.inspector.crop_option
+	check(co != null and co.item_count == 3 and main.inspector.stage_bar != null and main.inspector.variant_option == null,
+		"selected fields get Crop + Stage pickers (None and 2 crops), not the long variant list")
+	var steps := s.stack.size()
+	main._on_inspector_action("crop", {"crop": "test_grain"})
+	check(all_v.call() == ["crop_test_grain_ripe", "crop_test_grain_ripe", "crop_test_grain_ripe"] and s.stack.size() == steps + 1,
+		"a crop is planted on every selected field, ripe (one undo step): %s" % str(all_v.call()))
+	main._on_inspector_action("crop", {"stage": "s2"})
+	check(all_v.call() == ["crop_test_grain_s2", "crop_test_grain_s2", "crop_test_grain_s2"] and s.stack.size() == steps + 2,
+		"the Stage picker sets the growth stage")
+	await _frames(1)
+	var sp: AssetLibrary.SpriteInfo = main.renderer.sprite_of(fu[0])
+	check(sp != null and sp.path.ends_with("field__crop_test_grain_s2.png"), "the farm draws the crop at that stage (%s)" % (sp.path if sp else "none"))
+	s.select([fu[0]])
+	main._on_inspector_action("crop", {"crop": "test_root"})
+	check((fobj.call(0) as PlacedObject).variant == "crop_test_root_s2" and (fobj.call(1) as PlacedObject).variant == "crop_test_grain_s2",
+		"another crop keeps the field's stage, only on the selected field")
+	main._on_inspector_action("crop", {"crop": ""})
+	check((fobj.call(0) as PlacedObject).variant == "", "None leaves an empty field")
+	main._on_inspector_action("crop", {"stage": "s1"})
+	check((fobj.call(0) as PlacedObject).variant == "", "…where a stage changes nothing (nothing grows)")
+	s.stack.undo()
+	check((fobj.call(0) as PlacedObject).variant == "crop_test_root_s2", "Ctrl+Z puts the crop back")
+	# Placing fields with a crop.
+	main._on_item_chosen("field")
+	main.inspector.rebuild()
+	check(main.inspector.crop_option != null, "the Crop picker is there while placing fields")
+	main._on_inspector_action("crop", {"crop": "test_grain", "place": true})
+	main._on_inspector_action("crop", {"stage": "s1", "place": true})
+	check(s.place_variant == "crop_test_grain_s1" and s.make_object(field, at).variant == "crop_test_grain_s1",
+		"…and new fields get that crop and stage (%s)" % s.place_variant)
+	s.place_variant = ""
+	s.set_tool("select")
+	while s.stack.size() > steps0:
+		s.stack.undo()
+	s.clear_selection()
+
+
+func _cl_row(data: Dictionary, id: String) -> Dictionary:
+	for g: Dictionary in data.get("groups", []):
+		for r: Dictionary in g["rows"]:
+			if r["item"] == id:
+				return r
+	return {}
+
+
+func _level_checklist_check() -> void:
+	## K opens the Plan panel's Level checklist: what can still be placed at the farm
+	## level, counted from the layout; the level box sets the level (one undo step);
+	## "+" picks the item for placing; K again closes it.
+	print("Level checklist")
+	var s := _s()
+	s.set_tool("select")
+	s.clear_selection()
+	var steps0 := s.stack.size()
+	var lvl0 := RealisticAnalyzer.farm_level(s.layout)
+	main.set_plan_open(false)
+	_key(KEY_K)
+	await _frames(2)
+	var tab := main.plan_panel.page_of("level") as PlanLevelTab
+	check(main.plan_open() and main.plan_panel.current == "level" and tab != null and not tab.data.is_empty(),
+		"K opens the Level checklist")
+	if tab == null or tab.data.is_empty():
+		return
+	tab._level_spin.value = 40
+	await _frames(1)
+	check(RealisticAnalyzer.farm_level(s.layout) == 40 and s.stack.size() == steps0 + 1 and int(tab.data["level"]) == 40,
+		"the checklist's level box sets the farm level (one undo step)")
+	check(not tab._headline.text.is_empty(), "…and it says what is left (%s)" % tab._headline.text)
+	# The page (a scroll container) grows with too-wide content; the panel's clip area doesn't.
+	var clip := tab.get_parent().get_parent() as Control
+	check(clip != null and tab.get_combined_minimum_size().x <= clip.size.x + 0.5,
+		"the checklist fits the panel's width (needs %d px of %d)" % [int(tab.get_combined_minimum_size().x), int(clip.size.x) if clip else -1])
+	var cats := {}
+	for g: Dictionary in tab.data["groups"]:
+		for r: Dictionary in g["rows"]:
+			cats[str(r["category"])] = true
+	check(not cats.has("decoration") and not cats.has("fence") and cats.has("production") and cats.has("animal_home"),
+		"buildings, animal homes, fields and trees only — no decorations (%s)" % str(cats.keys()))
+	var before := _cl_row(tab.data, "chicken_coop")
+	var at := _free_area(Vector2i(24, 10), Vector2i(4, 4))
+	var coop: PlacedObject = _put("chicken_coop", at) if at.x != -9999 else null
+	await _frames(2)
+	var after := _cl_row(tab.data, "chicken_coop")
+	check(coop != null and not before.is_empty() and int(after.get("placed", -1)) == int(before["placed"]) + 1
+		and (int(before["left"]) <= 0 or int(after["left"]) == int(before["left"]) - 1),
+		"placing a chicken coop updates its row (%s → %s)" % [str(before.get("left")), str(after.get("left"))])
+	if coop != null:
+		s.stack.undo()
+	App.plan_ctx.request_pick_item.emit("dairy")
+	await _frames(1)
+	check(s.active_item == "dairy" and s.tool == "place", "“+” picks the item for placing")
+	s.set_tool("select")
+	_key(KEY_K)
+	await _frames(1)
+	check(not main.plan_open(), "K again closes the checklist")
+	s.stack.undo()
+	check(RealisticAnalyzer.farm_level(s.layout) == lvl0 and s.stack.size() == steps0, "undo restores the level")
 
 
 func _tools_check() -> void:

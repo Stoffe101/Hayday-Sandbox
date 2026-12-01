@@ -1634,6 +1634,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			overlay.calibration_points = []
 			overlay.refresh()
 		KEY_J: toggle_plan()
+		KEY_K: _on_plan_requested("level")
 		KEY_DELETE, KEY_BACKSPACE: s.delete_selection()
 		KEY_V: s.set_tool("select")
 		KEY_B when k.shift_pressed: toggle_budget_card()
@@ -1880,6 +1881,7 @@ func _on_top_action(a: String) -> void:
 		"assets": _open_asset_manager(_asset_focus_item())
 		"help": Dialogs.help(modal_layer)
 		"budget": toggle_budget_card()
+		"level_checklist": _on_plan_requested("level")
 		"rename":
 			Modal.prompt(modal_layer, "Rename layout", App.session.layout.name, func(t):
 				if not t.strip_edges().is_empty():
@@ -2184,6 +2186,7 @@ func _on_inspector_action(a: String, arg: Variant) -> void:
 				s.execute(EditCommands.SetProperty.new(uids, "note", [str(arg)], "Edit note"))
 		"variant":
 			set_variant(s.selection.duplicate(), str(arg))
+		"crop": set_crop(arg)
 		"toggle_mode": _toggle_mode()
 		"tool": s.set_tool(arg)
 		"land_all":
@@ -2413,6 +2416,49 @@ func set_variant(uids: Array, variant: String) -> void:
 	vals.resize(targets.size())
 	vals.fill(variant)
 	s.execute(EditCommands.SetProperty.new(targets, "variant", vals, "Change variant"))
+
+
+func set_crop(d: Dictionary) -> void:
+	## Inspector › Crop / Stage: {crop?, stage?, place}. While placing it sets the crop of the
+	## fields about to be placed; otherwise of the selected fields — each keeps what isn't
+	## changed (its stage when the crop changes, its crop when the stage does); one undo step.
+	var s := App.session
+	if bool(d.get("place", false)):
+		var it := s.db.get_item(s.active_item)
+		if it == null:
+			return
+		var vars := App.assets.variant_entries(it.art_key)
+		var cur := CropVariants.parse(vars, s.place_variant)
+		var crop := str(d["crop"]) if d.has("crop") else str(cur.get("crop", ""))
+		var stage := str(d["stage"]) if d.has("stage") else str(cur.get("stage", CropVariants.DEFAULT_STAGE))
+		s.place_variant = CropVariants.compose(vars, crop, stage if not stage.is_empty() else CropVariants.DEFAULT_STAGE)
+		controller.refresh_hover()
+		inspector.queue_rebuild()
+		return
+	var targets: Array = []
+	var vals: Array = []
+	for u in s.selection:
+		var o := s.layout.get_obj(u)
+		var it := s.db.get_item(o.item_id) if o else null
+		if it == null:
+			continue
+		var vars := App.assets.variant_entries(it.art_key)
+		var cur := CropVariants.parse(vars, o.variant)
+		if d.has("stage") and not d.has("crop") and cur.is_empty():
+			continue   # a stage for an empty field: nothing grows there
+		var crop := str(d["crop"]) if d.has("crop") else str(cur.get("crop", ""))
+		var stage := str(d["stage"]) if d.has("stage") else str(cur.get("stage", CropVariants.DEFAULT_STAGE))
+		var nv := CropVariants.compose(vars, crop, stage)
+		if crop.is_empty() and not cur.is_empty():
+			nv = ""
+		elif crop.is_empty():
+			continue   # not a crop variant: leave other looks alone
+		if nv != o.variant:
+			targets.append(u)
+			vals.append(nv)
+	if targets.is_empty():
+		return
+	s.execute(EditCommands.SetProperty.new(targets, "variant", vals, "Change growth stage" if d.has("stage") and not d.has("crop") else "Change crop"))
 
 
 func _asset_focus_item() -> String:
@@ -2647,6 +2693,9 @@ func _wire_plan_context() -> void:
 	ctx.request_calibration.connect(_plan_calibration)
 	ctx.request_area_stamp.connect(_plan_area_stamp)
 	ctx.request_baseline.connect(_plan_baseline)
+	ctx.request_pick_item.connect(func(id: String):
+		_on_item_chosen(id)
+		catalog.select_item(id))
 	ctx.view_changed.connect(_on_plan_view_changed)
 	ctx.changed.connect(plan_overlay.refresh)
 	ctx.changed.connect(_sync_compare)

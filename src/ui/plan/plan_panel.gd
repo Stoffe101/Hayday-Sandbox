@@ -2,7 +2,7 @@ class_name PlanPanel
 extends PanelContainer
 ## The Plan workspace (docs/PLANNING.md): takes the inspector's place on the
 ## right while open. A rail of tabs (icon + label) in workflow order — Budget,
-## Areas, Phases, Shop, Build, Guide, Accuracy — and the current tab, built on
+## Level, Areas, Phases, Shop, Build, Guide, Accuracy — and the current tab, built on
 ## first use. Tabs whose script isn't there yet show a short placeholder, so
 ## the panel never depends on them. Closed with its X, Esc or J (main.gd).
 
@@ -12,6 +12,7 @@ signal tab_changed(tab_id: String)
 ## [id, label, icon, script, what it is about]
 const TABS := [
 	["budget", "Budget", "coins", "res://src/ui/plan/plan_budget_tab.gd", "What the design costs: totals per scope, unknown prices, targets"],
+	["level", "Level", "clipboard-check", "res://src/ui/plan/plan_level_tab.gd", "Level checklist: what you can still place at your farm level (K)"],
 	["areas", "Areas", "square-dashed", "res://src/ui/plan/plan_areas_tab.gd", "Named parts of the farm (rectangles and polygons)"],
 	["phases", "Phases", "layers", "res://src/ui/plan/plan_phases_tab.gd", "Build order, what each phase costs and what you can afford"],
 	["shop", "Shop", "package-open", "res://src/ui/plan/plan_shop_tab.gd", "Shopping list: what to buy, grouped"],

@@ -3,7 +3,7 @@ extends RefCounted
 ## placeholder PNGs (recoloured and upscaled so it is visibly "different art"),
 ## for the self-test and the visual tests. It exercises every pack feature —
 ## higher resolution (3 px per world px), exact and auto-estimated anchors, a
-## variant, a thumbnail, a missing file and a review queue — WITHOUT any
+## variant, crops on fields (made-up crops), a thumbnail, a missing file and a review queue — WITHOUT any
 ## proprietary artwork. Nothing is written into the project folder.
 
 const PACK_ID := "synthetic_original"
@@ -16,7 +16,11 @@ const SPRITES := {
 	"dairy": {"hue": 0.5},
 	"silo": {"hue": 0.12},
 	"apple_tree": {"hue": -0.12},
+	"field": {"hue": 0.2, "crops": true},
 }
+## Made-up crops on the field (crop variants with the metadata build_pack.py writes):
+## [crop id, name, unlock level, hue]. Test data, not game facts.
+const CROPS := [["test_grain", "Test Grain", 1, 0.13], ["test_root", "Test Root", 30, -0.05]]
 
 
 static func _placeholder_image(lib: AssetLibrary, art_key: String) -> Array:
@@ -89,6 +93,19 @@ static func build_zip(zip_path: String, lib: AssetLibrary, db: ItemDatabase, pac
 			var vrel := "items/%s__%s.png" % [id, opt["variant"]]
 			files[vrel] = v.save_png_to_buffer()
 			entry["variants"] = {opt["variant"]: {"file": vrel, "anchor": entry["anchor"]}}
+		if opt.get("crops", false):
+			entry["variants"] = {}
+			for c: Array in CROPS:
+				for si in CropVariants.STAGES.size():
+					var stage: String = CropVariants.STAGES[si][0]
+					var cv := img.duplicate() as Image
+					recolour(cv, float(c[3]), 0.6 + 0.2 * si, 1.0)
+					var vid := "crop_%s_%s" % [c[0], stage]
+					var crel := "items/%s__%s.png" % [id, vid]
+					files[crel] = cv.save_png_to_buffer()
+					entry["variants"][vid] = {"file": crel, "anchor": entry["anchor"], "crop": c[0], "crop_name": c[1],
+						"stage": stage, "stage_name": "Ripe" if stage == "ripe" else "Stage %d" % (si + 1),
+						"name": "%s · %s" % [c[1], stage], "unlock_level": c[2]}
 		sprites[it.art_key] = entry
 	# A sprite whose image is missing (missing-file detection).
 	var pp := db.get_item("popcorn_pot")

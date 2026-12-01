@@ -21,7 +21,10 @@ Status: ✅ implemented & tested · 🟡 implemented, partially verified · ⬜ 
   a private pack built from your client is installed (docs/ITEM_DATABASE.md "Names")
 * ✅ Favourites (right-click a tile, or ☆ Favourite in the inspector / the farm's right-click menu) in **your own
   folders**: chips above the grid (All · Unsorted · your folders · ＋); right-click a chip to rename, move or delete it
-  (its items stay favourites); drag a tile onto a chip or use "Move to folder"; kept in the settings
+  (its items stay favourites); drag a tile onto a chip or use "Move to folder"; kept in the settings. A category
+  tab on the rail always shows that whole category (it leaves Favourites / Recent)
+* ✅ The catalogue's scroll bar sits at the panel's edge with a gap before the tiles, so a click on the right-hand
+  column picks the tile instead of scrolling the list
 * ✅ **Keyword and colour search**: what an item is (bench → seat, lantern → light, ditch → water…), season and event
   words, plurals and spellings ("flowers", "grey"/"gray"), several words narrow it down ("pink flowers"); colours are
   measured from the installed art in the background (cached; no new pack needed) and ranked by how much of the art
@@ -75,6 +78,11 @@ Status: ✅ implemented & tested · 🟡 implemented, partially verified · ⬜ 
 * ✅ **Scatter brush** (place tool › Scatter): drag an area, a random mix of chosen items fills it at the set density,
   only where they may stand; Re-roll swaps in another arrangement; one undo step
 * ✅ **Ruler** (U): drag to measure in tiles; hover to see how much free ground runs each way from a tile
+* ✅ **Crops on fields** (installed original-art pack): select fields (one or a whole painted block) and pick the
+  **Crop** (None or any of your client's 40 crops, with its unlock level) and the **Stage** (1, 2, 3 or Ripe) in the
+  inspector — one undo step for all of them, each field keeps its stage when the crop changes. While placing or
+  painting fields the same pickers set the crop of the new fields. Without the pack a field stays a plain field
+  (crops are never invented)
 * ✅ Planned (future) objects; editor-only reserved-space markers
 * ✅ Fences and paths auto-connect per item (16 shapes), graceful degradation for packs with fewer shapes — also the
   Ditch, Creek, Canal, Minigolf practice track, Leafy path and Card game fence. Shapes follow every edit (place,
@@ -181,7 +189,14 @@ unless noted.
 
 ### Plan panel (J)
 * ✅ Opens in the inspector's place on the right (J, the top-bar strip, or Esc / J / X to close). Tabs: Budget,
-  Areas, Phases, Shop, Build, Guide, Accuracy. Resizable; on narrow panels the tab rail shows icons only.
+  Level, Areas, Phases, Shop, Build, Guide, Accuracy. Resizable; on narrow panels the tab rail shows icons only.
+* ✅ **Level checklist** (K, the top bar's checklist button or Plan › Level): what you can still place at the farm
+  level — production buildings, animal homes, fields, fruit trees and bushes (no decorations). A headline ("You can
+  still place 5 more Smelters, a Popcorn Pot and …"), a card per group with a row per item (left / all placed / over
+  the limit / count unknown, + to place it, click the name to show the copies), what unlocks next, and a level box
+  (the same farm level as the top bar, undoable). Copies per level come only from data: your game files'
+  `exp_levels.csv` (imported client prices) or community research; a one-copy item's copy unlocks with it; anything
+  else says "count unknown" (fields without your game data, for example). Planned copies are not counted.
 * ✅ **Budget tab**: "Can I build this?" card at the top; whole farm, selection, active area and active phase side
   by side; what is not in the totals (unknown prices with an edit button, can't-buy items, unknown ownership)
   with ways to fix it; land supplies; area and phase targets (over-target in red); the most expensive objects and

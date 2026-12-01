@@ -23,7 +23,7 @@ const ALL := ["overview", "place_valid", "place_invalid", "selection", "search",
 	"asset_manager", "asset_review", "asset_packs", "original_art", "asset_empty", "landmarks", "migration",
 	"drag_blocked", "tools_symmetry", "tools_repeat", "winter", "terrain_pack", "terrain_pack_winter", "terrain_pack_river",
 	"terrain_pack_fg", "terrain_pack_blend", "terrain_pack_zoomout",
-	"plan_budget", "plan_areas", "plan_phases", "plan_heatmap", "plan_shop", "plan_build", "plan_guide", "plan_accuracy",
+	"plan_budget", "plan_level", "plan_areas", "plan_phases", "plan_heatmap", "plan_shop", "plan_build", "plan_guide", "plan_accuracy",
 	"plan_minimap", "plan_layers", "plan_compare", "plan_ready", "game_data", "game_data_review", "object_glow",
 	"tile_drag", "tile_select", "budget_breakdown", "area_drag", "area_blocked", "catalog_keys"]
 ## Not part of "all": only meaningful with a real pack / --open layout.
@@ -723,6 +723,31 @@ func _feature_shot(what: String) -> bool:
 			main.camera.set_zoom_level(1.2)
 			main.camera.center_on(Iso.tile_center(trees[0].origin if not trees.is_empty() else Vector2i(40, 10)))
 			print("FEAT hidden %d objects, outlines %d" % [uids.size(), main.overlay.hidden_rects.size()])
+		"crops":
+			# Crops on fields (installed pack only): a 6 × 4 block, one crop per row at the four
+			# growth stages and planted ripe, with one field selected to show the Crop picker.
+			var fit: ItemDef = s.db.get_item("field")
+			var vars: Dictionary = _app().assets.variant_entries(fit.art_key)
+			var crops: Array = CropVariants.table(vars)
+			var o := _free_rect(Vector2i(6, 4), Vector2i(40, 24))
+			if o.x == -9999:
+				print("FAIL feat_crops: no free 6 × 4 area")
+				return false
+			var fobjs: Array = []
+			for y in 4:
+				var crop: String = str(crops[y * 3 % maxi(1, crops.size())]["crop"]) if not crops.is_empty() else ""
+				for x in 6:
+					var po: PlacedObject = s.make_object(fit, o + Vector2i(x, y))
+					po.variant = CropVariants.compose(vars, crop, str(CropVariants.stage_ids()[mini(x, 3)])) if x < 5 else ""
+					fobjs.append(po)
+			var fu: Array = s.place_objects(fobjs, "capture crops")
+			_undo_after += 1
+			if not fu.is_empty():
+				s.select([fu[3]], false, false)
+			main.inspector.show_tab(0)
+			main.camera.set_zoom_level(2.2)
+			main.camera.center_on(Iso.tile_center(o + Vector2i(3, 2)))
+			print("FEAT crops %d crops in the pack, %d fields placed, picker %s" % [crops.size(), fu.size(), str(main.inspector.crop_option != null)])
 		"fit":
 			main._on_item_chosen("bakery")
 			main.toggle_fit()
@@ -1964,6 +1989,15 @@ func _scenario(sc: String) -> bool:
 			await _plan_tab("budget", false)
 			_app().plan_ctx.set_layer("heatmap", true)
 			_app().plan_ctx.set_layer("areas", false)
+		"plan_level":
+			# Level checklist at level 44 (what can still be placed), opened with K.
+			await _plan_layout(false)
+			var p44: Dictionary = s.layout.profile.duplicate(true)
+			p44["level"] = 44
+			_exec(EditCommands.SetProfile.new(s.layout.profile, p44, "capture level"))
+			main._fit()
+			main._on_plan_requested("level")
+			await _frames(4)
 		"plan_shop":
 			await _plan_tab("shop")
 		"plan_build":

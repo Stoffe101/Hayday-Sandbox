@@ -57,7 +57,7 @@ ANIM_PPW = 2.0               # sheet resolution (px per world px; static images 
                              # 200 % zoom, and about half the memory of full-resolution frames
 MAX_CLIP_SAMPLES = 24        # frames sampled per clip to find what it moves
 A_TRIM = 2
-HUD_INSTANCE_RE = re.compile(r"^(UI[A-Z].*|silo_capacity)$")
+HUD_INSTANCE_RE = re.compile(r"^(UI[A-Z].*|silo_capacity|HelpSign)$")   # same as build_pack.py
 WEBP_QUALITY = 92
 THUMB_MAX = 128
 

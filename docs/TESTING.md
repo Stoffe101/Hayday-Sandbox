@@ -10,12 +10,12 @@ on 2026-11-09 at HEAD 8c93360 (logs in `artifacts\checks\docs\`) and were not re
 
 | Layer | Command (Linux form) | What it covers | Result |
 |---|---|---|---|
-| Static | `godot --headless --path . --script res://tools/ci/check_scripts.gd` | every `.gd` compiles | 186 scripts, 0 failed (editor-features pass) |
+| Static | `godot --headless --path . --script res://tools/ci/check_scripts.gd` | every `.gd` compiles | 191 scripts, 0 failed (level-checklist / crops pass) |
 | Samples | `godot --headless --path . --script res://tools/ci/check_samples.gd` | bundled samples and new-layout templates against the active world (public map, or private world data): objects on fixed ground before / after fitting | public: 0 everywhere; private world: 13 / 29 / 0 / 3 / 0 before, 0 after fitting; templates 0 |
 | Data | `python3 tools/ci/validate_data.py` | manifests, maps, asset pack refs, samples, price file (`data/prices/`), **licence guard** | 1,967 items, 0 errors, 0 warnings (game-accuracy pass; also fails on a non-English display name) |
 | Catalogue | `python3 tools/ci/check_catalog.py [--pack <dir> [--client <client assets>]]` / `--self-test` | connections (research says "joins its neighbours", pack connection art, client fence / ditch tables) vs `connect`; rotation evidence; English names; pack name overrides. Errors vs warnings; ids and counts only in the output | public + placeholder pack: 0 errors, 0 warnings; self-test 8/8; private pack + client (local only): 0 / 0 |
-| Unit | `godot --headless --path . --script res://tests/run_tests.gd [-- --filter=x --junit=out.xml]` | core logic, art-free fixtures | 566 tests / 16,746 assertions, 0 failed (editor-features pass) |
-| Integration | `godot --headless --path . -- --selftest` | the real app driven by synthetic input | 812 checks, 0 failed (editor-features pass, fresh data folder); 819 with the private pack (copied data folder) |
+| Unit | `godot --headless --path . --script res://tests/run_tests.gd [-- --filter=x --junit=out.xml]` | core logic, art-free fixtures | 574 tests / 16,795 assertions, 0 failed (level-checklist / crops pass) |
+| Integration | `godot --headless --path . -- --selftest` | the real app driven by synthetic input | 836 checks, 0 failed (level-checklist / crops pass, fresh data folder); 843 with the private pack (copied data folder) |
 | Performance | `godot --headless --path . -- --selftest=perf` | synthetic farms 2k/5k/10k, densely packed real map, world layer, thumbnails | 7 checks, 0 failed (numbers below) † |
 | Planning perf | `godot --headless --path . --script res://tests/perf/perf_planning.gd [-- --sizes=2000,5000,10000 --reps=30]` | budget engine, scopes, phases, checklist, shopping list, guide + exports on 2k/5k/10k real-item farms | table of mean / p95 / max (numbers below) |
 | Budget perf | `godot --headless --path . --script res://tests/perf/perf_budget.gd [-- --sizes=... --reps=20]` | `BudgetEngine` alone: full recompute, incremental edits | not part of the runners; run by hand |
@@ -140,7 +140,7 @@ Test counts per file are the `func test_*` functions at a511d0c (417 in total).
 | `test_plan_context` | 3 | the session owns and disposes its budget, `set_map` rebinds it, context view state and scope |
 | `test_planning_extras` | 10 | object layer groups / states / never touching the layout, readiness rows (ready, blocking, Realistic-only level, fixed landmarks), area → stamp, accuracy wording |
 
-## Integration self-test (`tests/integration/app_selftest.gd`, 812 checks after the editor-features pass)
+## Integration self-test (`tests/integration/app_selftest.gd`, 836 checks after the level-checklist / crops pass)
 
 Runs inside the real application (autoloads, UI, renderer, controller) and feeds synthetic mouse/keyboard events.
 Areas covered: catalogue/map/art/sample integrity; v1 and v2 layout migration (frame shift, landmarks moved to the
@@ -185,7 +185,7 @@ The self-test passes when other packs are installed in the data folder, but the 
 **Private pack** (cloud box only, never in CI; `docs/PRIVATE_ASSETS.md`). Run it against a *copied* data folder so
 your real layouts, settings and autosaves are never touched: make a temporary `XDG_DATA_HOME`, put
 `HaydaySandbox/asset_packs/<pack>` (a symlink is fine) and a copy of `private_data/` into it, then run the normal
-`-- --selftest` (819 checks after the editor-features pass). More modes for an installed original-art pack:
+`-- --selftest` (843 checks after the level-checklist / crops pass). More modes for an installed original-art pack:
 `--selftest=artcheck`, `--selftest=artflow`, and `--selftest=packcycle [--pack=<id>]` (default `hayday_original`):
 it places a pack-only item, **uninstalls the pack**, reloads and checks that the art, catalogue additions and
 corrections, world data, water-decoration zones and pack terrain revert while the open layout keeps every object

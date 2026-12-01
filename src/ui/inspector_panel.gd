@@ -115,6 +115,7 @@ func _build_selection(s: EditorSession) -> void:
 			fit.pressed.connect(func(): action.emit("fit_toggle", null))
 			row.add_child(fit)
 			_body.add_child(row)
+			_crop_picker(s, [], it)
 			_body.add_child(_brush_row(s))
 			if s.brush == "scatter":
 				_scatter_card(s)
@@ -457,7 +458,9 @@ func _variant_picker(s: EditorSession, objs: Array) -> void:
 		if it == null or it.art_key != it0.art_key:
 			return
 		mixed = mixed or o.variant != (objs[0] as PlacedObject).variant
-	var vars := App.assets.variants_of(it0.art_key)
+	_crop_picker(s, objs, it0)
+	var ventries := App.assets.variant_entries(it0.art_key)
+	var vars := App.assets.variants_of(it0.art_key).filter(func(v): return not CropVariants.is_crop_variant(ventries, v))
 	if vars.is_empty():
 		return
 	_body.add_child(UI.section("Appearance"))
@@ -489,6 +492,86 @@ func _variant_picker(s: EditorSession, objs: Array) -> void:
 	row.add_child(ob)
 	_body.add_child(row)
 	variant_option = ob
+
+
+var crop_option: OptionButton        ## exposed for tests
+var stage_bar: PanelContainer        ## exposed for tests
+
+
+func _crop_picker(s: EditorSession, objs: Array, it: ItemDef) -> void:
+	## Fields: the crop growing on them and its growth stage, from the installed pack's
+	## field art (your client's crops; none without that pack). For the selected fields
+	## (one undo step for all) or, while placing, for the fields about to be placed.
+	crop_option = null
+	stage_bar = null
+	if it == null:
+		return
+	var vars := App.assets.variant_entries(it.art_key)
+	var crops := CropVariants.table(vars)
+	if crops.is_empty():
+		return
+	var place := objs.is_empty()
+	var crop := ""
+	var stage := ""
+	var mixed_crop := false
+	var mixed_stage := false
+	var cur_vars: Array = [s.place_variant] if place else objs.map(func(o): return (o as PlacedObject).variant)
+	for i in cur_vars.size():
+		var p := CropVariants.parse(vars, str(cur_vars[i]))
+		var c := str(p.get("crop", ""))
+		var st := str(p.get("stage", ""))
+		if i == 0:
+			crop = c
+			stage = st
+		else:
+			mixed_crop = mixed_crop or c != crop
+			mixed_stage = mixed_stage or st != stage
+	_body.add_child(UI.section("Crop"))
+	var row := UI.hbox(8)
+	var cl := UI.label("Crop", "Dim")
+	cl.custom_minimum_size.x = 64
+	row.add_child(cl)
+	var ob := OptionButton.new()
+	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ob.focus_mode = Control.FOCUS_NONE
+	ob.fit_to_longest_item = false
+	ob.clip_text = true
+	ob.tooltip_text = ("What grows on the fields you place" if place else "What grows on the selected field%s (Ctrl+Z undoes)" % ("" if objs.size() == 1 else "s")) + \
+		" — crops from your game files (installed pack)"
+	ob.add_item("None (empty field)")
+	ob.set_item_metadata(0, "")
+	var lvl := RealisticAnalyzer.farm_level(s.layout)
+	var real := s.layout.mode == FarmLayout.MODE_REALISTIC
+	for e: Dictionary in crops:
+		var ul := int(e["unlock_level"])
+		var txt := str(e["name"]) + (" · Lv %d" % ul if ul > 0 else "")
+		if real and ul > lvl:
+			txt += " (locked)"
+		ob.add_item(txt)
+		ob.set_item_metadata(ob.item_count - 1, str(e["crop"]))
+		if str(e["crop"]) == crop:
+			ob.selected = ob.item_count - 1
+	if crop.is_empty():
+		ob.selected = 0
+	if mixed_crop:
+		ob.selected = -1
+		ob.text = "Mixed"
+	ob.item_selected.connect(func(i): action.emit("crop", {"crop": str(ob.get_item_metadata(i)), "place": place}))
+	row.add_child(ob)
+	_body.add_child(row)
+	crop_option = ob
+	var srow := UI.hbox(8)
+	var sl := UI.label("Stage", "Dim")
+	sl.custom_minimum_size.x = 64
+	srow.add_child(sl)
+	var bar := PlanUiKit.segmented(CropVariants.STAGES, "" if mixed_stage else stage,
+		func(id: String): action.emit("crop", {"stage": id, "place": place}))
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for b in bar.get_child(0).get_children():
+		(b as Button).disabled = crop.is_empty() and not mixed_crop
+	srow.add_child(bar)
+	_body.add_child(srow)
+	stage_bar = bar
 
 
 static func _variant_name(it: ItemDef, vid: String) -> String:

@@ -13,7 +13,7 @@ signal plan_requested(tab: String)
 const PLAN_STEPS := [["budget", "Budget", "What the design costs"], ["areas", "Areas", "Named parts of the farm"],
 	["phases", "Phases", "Build order and what you can afford"], ["shop", "Shop", "Shopping list"],
 	["build", "Build", "Checklist: bought and placed"], ["guide", "Guide", "Step-by-step guide for the game"]]
-const PLAN_MENU := [["budget", "Budget"], ["areas", "Areas"], ["phases", "Phases"], ["shop", "Shop"], ["build", "Build"],
+const PLAN_MENU := [["budget", "Budget"], ["level", "Level checklist"], ["areas", "Areas"], ["phases", "Phases"], ["shop", "Shop"], ["build", "Build"],
 	["guide", "Guide"], ["accuracy", "Accuracy"]]
 
 var _name_btn: Button
@@ -136,6 +136,7 @@ func _ready() -> void:
 	for b in [["layout-grid", "Layouts (Ctrl+O)", "gallery"], ["save", "Save (Ctrl+S)", "save"], ["image-down", "Export image (Ctrl+E)", "export"],
 			["image", "Asset manager — art packs, anchors, review (Ctrl+Shift+A)", "assets"],
 			["wallet", "Show / hide the budget card — what the farm costs (Shift+B)", "budget"],
+			["clipboard-check", "Level checklist — what you can still place at your farm level (K)", "level_checklist"],
 			["settings", "Settings", "settings"], ["circle-question-mark", "Help & shortcuts (F1)", "help"]]:
 		var btn := UI.icon_button(b[0], b[1])
 		btn.pressed.connect(func(): action.emit(b[2]))

@@ -219,7 +219,10 @@ src/core/planning/                (pure: no scene / UI / App; unit-tested)
   client_prices.gd     private client-price supplement: reading, matching, review candidates (CLIENT_PRICES.md)
 src/core/calibration_math.gd   N-point calibration (similarity for 2, least-squares affine for 3+), residuals
 src/core/object_layers.gd      view layers by category (show / dim / hide)
-src/ui/plan/                   PlanContext, PlanTab, PlanPanel and its tabs, PlanScope / PlanUiModels (pure
+src/core/level_checklist.gd    what can still be placed at the farm level (copies per level from price records'
+                               copy_levels: client exp_levels.csv > research; one-copy items; unknown otherwise)
+src/ui/plan/                   PlanContext, PlanTab, PlanPanel and its tabs (plan_level_tab.gd: Level checklist),
+                               PlanScope / PlanUiModels (pure
                                view-models, unit-tested), PlanUI / PlanUiKit widgets, PlanDialog, ReadinessCard
 src/ui/budget_widget.gd, minimap.gd, compare_legend.gd, inventory_dialog.gd, price_dialog.gd, baseline_dialog.gd
 src/render/plan_overlay.gd     areas, phase highlight, progress ticks, guide numbers, heatmap, compare tints

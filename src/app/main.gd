@@ -2403,6 +2403,8 @@ func _on_setting_changed(key: String) -> void:
 		"edge_pan":
 			dock.set_edge_pan(bool(App.settings.get_v(key)))
 			_edge_dwell = 0.0
+			if not bool(App.settings.get_v(key)):
+				_edge_vel = Vector2.ZERO
 		"show_occupancy": grid.show_occupancy = bool(App.settings.get_v(key))
 		"show_shadows": renderer.show_shadows = bool(App.settings.get_v(key))
 		"show_labels":
@@ -3425,7 +3427,11 @@ func _show_welcome() -> void:
 var _pointer := Vector2.ZERO      ## last pointer position (viewport), from input events
 var _pointer_in := false          ## the pointer is over the window
 var _edge_dwell := 0.0
+var _edge_vel := Vector2.ZERO     ## current edge-scroll speed (screen px/s), eased
 var edge_pan_moved := Vector2.ZERO   ## screen px scrolled by edge scrolling (tests)
+## Tests: a pointer position outside the window (window coordinates) standing in for the
+## OS cursor, which headless runs don't have. null = ask the OS.
+var edge_outside_pointer: Variant = null
 
 
 func _input(e: InputEvent) -> void:
@@ -3438,22 +3444,64 @@ func _process(dt: float) -> void:
 	_edge_pan(dt)
 
 
-func _edge_pan(dt: float) -> void:
-	## With the Edge-scroll button on, the camera scrolls while the pointer rests near an
-	## edge of the farm view (not over a panel, a dialog or a menu).
-	if not bool(App.settings.get_v("edge_pan")) or not _pointer_in or App.session == null or dt <= 0.0:
+func edge_target() -> Vector2:
+	## Where edge scrolling wants to go now (each axis -1..1; zero = nowhere).
+	if not bool(App.settings.get_v("edge_pan")) or App.session == null:
+		return Vector2.ZERO
+	if modal_layer.get_child_count() > 0 or _menu_open() or controller.camera_gesture():
+		return Vector2.ZERO   # a dialog or menu is open, or the view is being dragged by hand
+	var vs := get_viewport().get_visible_rect().size
+	if not _pointer_in:
+		# Past the window (the taskbar under a maximised window, a screen edge in windowed
+		# mode): keep scrolling that way while the window has the focus.
+		var out: Variant = edge_outside_pointer
+		if out == null and DisplayServer.get_name() != "headless" and DisplayServer.window_is_focused():
+			var phys := Vector2(DisplayServer.mouse_get_position() - DisplayServer.window_get_position())
+			var ws := Vector2(DisplayServer.window_get_size())
+			out = phys / Vector2(maxf(ws.x, 1.0), maxf(ws.y, 1.0)) * vs   # physical -> viewport px
+		if out == null:
+			return Vector2.ZERO
+		var dout := EdgePan.window_direction(out, vs)
+		return dout if (out.x < 0.0 or out.y < 0.0 or out.x >= vs.x or out.y >= vs.y) else Vector2.ZERO
+	# The window's own border (and beyond it during a drag): at once, full speed.
+	var d := EdgePan.window_direction(_pointer, vs)
+	if d != Vector2.ZERO:
 		_edge_dwell = 0.0
-		return
+		return d
+	# The farm view's edges next to the panels: over the farm only, after a short pause.
 	var p := (root.get_global_transform_with_canvas().affine_inverse() * _pointer)
-	var dir := EdgePan.direction(p, _budget_rect())
-	var over_canvas := get_viewport().gui_get_hovered_control() == canvas_area
-	if dir == Vector2.ZERO or not over_canvas or modal_layer.get_child_count() > 0 or controller.camera_gesture():
+	var di := EdgePan.direction(p, _budget_rect())
+	if di == Vector2.ZERO or get_viewport().gui_get_hovered_control() != canvas_area:
 		_edge_dwell = 0.0
+		return Vector2.ZERO
+	return di if _edge_dwell >= EdgePan.DWELL else Vector2.ZERO
+
+
+func _menu_open() -> bool:
+	## A menu (context menu, drop-down) or a blocking dialog window is open. Tooltips don't
+	## count: they pop up while the pointer rests at an edge and must not stop scrolling.
+	for w: Window in get_viewport().get_embedded_subwindows():
+		if w.visible and (w is PopupMenu or w.exclusive):
+			return true
+	return false
+
+
+func _edge_pan(dt: float) -> void:
+	## Edge-scroll button on: the camera scrolls while the pointer rests at an edge (see
+	## EdgePan), easing in and out.
+	if dt <= 0.0:
 		return
-	_edge_dwell += dt
-	if _edge_dwell < EdgePan.DWELL:
+	var target := edge_target()
+	if target == Vector2.ZERO and _pointer_in and bool(App.settings.get_v("edge_pan")):
+		# Count the pause in the inner band (edge_target only reads it).
+		var p := (root.get_global_transform_with_canvas().affine_inverse() * _pointer)
+		if EdgePan.direction(p, _budget_rect()) != Vector2.ZERO and get_viewport().gui_get_hovered_control() == canvas_area:
+			_edge_dwell += dt
+	_edge_vel = EdgePan.ease_velocity(_edge_vel, target * EdgePan.MAX_SPEED, dt)
+	if target == Vector2.ZERO and _edge_vel.length() < 8.0:
+		_edge_vel = Vector2.ZERO
 		return
-	var px := EdgePan.step(dir, minf(dt, 0.05))
+	var px := _edge_vel * minf(dt, 0.05)
 	camera.pan_screen(-px)
 	edge_pan_moved += px
 	controller.camera_moved()

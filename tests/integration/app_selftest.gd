@@ -3445,31 +3445,170 @@ func _notes_check() -> void:
 	check(s.layout.annotations.size() == n0, "undo removes the test notes again")
 
 
+func _edge_rest(p: Vector2, seconds: float) -> Dictionary:
+	## Rests the pointer at viewport point p for `seconds`, sampling every frame:
+	## {moved: Vector2 (world, camera centre), speeds: [px/s per frame], steps: [screen px per frame]}.
+	_push_motion(p)
+	var c0: Vector2 = main.camera.view_center()
+	var speeds: Array = []
+	var steps: Array = []
+	var last: Vector2 = main.edge_pan_moved
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < int(seconds * 1000.0):
+		await get_tree().process_frame
+		speeds.append(main._edge_vel.length())
+		steps.append((main.edge_pan_moved - last).length())
+		last = main.edge_pan_moved
+	return {"moved": main.camera.view_center() - c0, "speeds": speeds, "steps": steps}
+
+
+func _edge_settle() -> void:
+	## Pointer to the middle and wait until edge scrolling has come to rest.
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	_push_motion(vs * 0.5)
+	var t0 := Time.get_ticks_msec()
+	while main._edge_vel != Vector2.ZERO and Time.get_ticks_msec() - t0 < 3000:
+		await get_tree().process_frame
+
+
 func _edge_pan_check() -> void:
-	## The Edge-scroll button: on, the camera scrolls while the pointer rests at an edge of
-	## the farm view; nothing in the middle; off again, nothing at the edge either.
+	## Edge scrolling, driven like a user: the tool-bar button turns it on; resting the pointer
+	## on each border of the window scrolls the right way at once (bottom too: the band below
+	## the tool bar); just past the window (the taskbar under a maximised window) it keeps
+	## going; the speed eases in and out with no jumps; it follows a drag in progress; the
+	## farm view's inner edges scroll after a short pause only; nothing in the middle, with a
+	## dialog open, or once switched off.
 	print("Edge scrolling")
+	var s := _s()
+	s.set_tool("select")
+	s.clear_selection()
 	var was := bool(App.settings.get_v("edge_pan"))
 	App.settings.set_v("edge_pan", false)
 	main.dock.edge_pan_button().pressed.emit()
 	check(bool(App.settings.get_v("edge_pan")) and main.dock.edge_pan_button().button_pressed, "the tool bar's edge-scroll button turns it on")
-	var r: Rect2 = main._budget_rect()
-	var to_screen := func(p: Vector2) -> Vector2: return main.root.get_global_transform_with_canvas() * p
-	main.edge_pan_moved = Vector2.ZERO
-	_push_motion(to_screen.call(r.get_center()))
-	await get_tree().create_timer(0.35).timeout
-	check(main.edge_pan_moved == Vector2.ZERO, "the pointer in the middle of the view: no scrolling")
+	var lim: Rect2 = main.camera.limits
+	var home: Vector2 = lim.get_center() if lim.size != Vector2.ZERO else main.camera.view_center()
+	main.camera.set_zoom_level(1.0)
+	main.camera.center_on(home)
+	await _frames(2)
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	var mid := await _edge_rest(vs * 0.5, 0.3)
+	check((mid["moved"] as Vector2).length() < 0.5, "the pointer in the middle: no scrolling")
+	# Each border of the window, at once and the right way (world axes follow the screen).
+	var sides := [["right", Vector2(vs.x - 2.0, vs.y * 0.5), Vector2(1, 0), "right"], ["left", Vector2(2.0, vs.y * 0.5), Vector2(-1, 0), "left"],
+		["bottom", Vector2(vs.x * 0.5, vs.y - 3.0), Vector2(0, 1), "down"], ["top", Vector2(vs.x * 0.5, 2.0), Vector2(0, -1), "up"]]
+	for sd: Array in sides:
+		main.camera.center_on(home)
+		await _frames(1)
+		var r := await _edge_rest(sd[1], 0.5)
+		var m: Vector2 = r["moved"]
+		var along: float = m.dot(sd[2])
+		check(along > 200.0 and absf(m.dot(Vector2(sd[2].y, sd[2].x))) < 1.0,
+			"pointer on the %s border: the view scrolls %s (%d px in 0.5 s)" % [sd[0], sd[3], int(along)])
+		# Smooth: the speed only rises while resting at the edge, and no frame jumps.
+		var sp: Array = r["speeds"]
+		var rising := true
+		for i in range(1, mini(sp.size(), 8)):
+			rising = rising and float(sp[i]) >= float(sp[i - 1]) - 0.01
+		var max_step := 0.0
+		for st in r["steps"]:
+			max_step = maxf(max_step, float(st))
+		check(rising and float(sp[0]) < EdgePan.MAX_SPEED * 0.5 and max_step <= EdgePan.MAX_SPEED * 0.051,
+			"…smoothly: it eases in (first frame %d px/s) and no frame jumps (largest step %.1f px)" % [int(sp[0]), max_step])
+		await _edge_settle()
+	# It eases out too: right after the pointer leaves the edge it is still moving, then stops.
+	main.camera.center_on(home)
+	await _edge_rest(Vector2(vs.x - 2.0, vs.y * 0.5), 0.4)
+	_push_motion(vs * 0.5)
+	await get_tree().process_frame
+	var v_after := float(main._edge_vel.length())
+	await _edge_settle()
+	check(v_after > 50.0 and main._edge_vel == Vector2.ZERO, "…and eases out when the pointer leaves the edge (then %d px/s, then still)" % int(v_after))
+	# Past the window (the taskbar under a maximised window): keeps scrolling down.
+	main.camera.center_on(home)
+	main._notification(Node.NOTIFICATION_WM_MOUSE_EXIT)
+	main.edge_outside_pointer = Vector2(vs.x * 0.5, vs.y + 30.0)
 	var c0: Vector2 = main.camera.view_center()
-	# Inside the edge band, past the inspector's resize grip (which takes the pointer).
-	_push_motion(to_screen.call(Vector2(r.end.x - 10.0, r.get_center().y)))
-	await get_tree().create_timer(0.45).timeout
-	var c1: Vector2 = main.camera.view_center()
-	check(main.edge_pan_moved.x > 20.0 and c1.x > c0.x + 5.0, "at the right edge the view scrolls right (%d px)" % int(main.edge_pan_moved.x))
+	await get_tree().create_timer(0.5).timeout
+	check((main.camera.view_center() - c0).y > 200.0, "the pointer just below the window (on the taskbar): scrolls down (%d px)" % int((main.camera.view_center() - c0).y))
+	main.edge_outside_pointer = Vector2(vs.x * 0.5, vs.y + EdgePan.OVERSHOOT + 200.0)
+	await _edge_settle()
+	c0 = main.camera.view_center()
+	await get_tree().create_timer(0.3).timeout
+	check((main.camera.view_center() - c0).length() < 0.5, "…far away (another screen): still")
+	main.edge_outside_pointer = null
+	# A drag follows: drag a bench to the right border and hold it there.
+	main.camera.center_on(home)
+	await _frames(2)
+	var at := _free_area(Vector2i(roundi(Iso.world_to_grid(home).x), roundi(Iso.world_to_grid(home).y)), Vector2i(2, 2))
+	var b := _put("bench", at) if at.x != -9999 else null
+	if b != null:
+		main.camera.center_on(Iso.tile_center(b.origin))
+		await _frames(2)
+		var o0 := b.origin
+		var bp: Vector2 = main.camera.world_to_screen(Iso.tile_center(b.origin))
+		var dn := InputEventMouseButton.new()
+		dn.position = bp
+		dn.global_position = bp
+		dn.button_index = MOUSE_BUTTON_LEFT
+		dn.pressed = true
+		dn.button_mask = MOUSE_BUTTON_MASK_LEFT
+		_push_motion(bp)
+		main.get_viewport().push_input(dn)
+		var edge := Vector2(vs.x - 3.0, bp.y)
+		for i in 6:
+			var mm := InputEventMouseMotion.new()
+			mm.position = bp.lerp(edge, (i + 1) / 6.0)
+			mm.global_position = mm.position
+			mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+			main.get_viewport().push_input(mm)
+			await get_tree().process_frame
+		var held0: Vector2 = main.camera.view_center()
+		var raw0: Vector2i = main.controller._drag_raw
+		var dragging0: bool = main.controller._dragging and main.controller._gesture == "move"
+		await get_tree().create_timer(0.5).timeout
+		var scrolled: float = (main.camera.view_center() - held0).x
+		var raw1: Vector2i = main.controller._drag_raw
+		# How far the scroll alone moved the ground under the still pointer, in tiles.
+		var ground := Iso.world_to_grid(main.camera.view_center()) - Iso.world_to_grid(held0)
+		check(dragging0 and scrolled > 150.0 and Vector2(raw1 - raw0).distance_to(ground) <= 1.5,
+			"a bench dragged to the right border: the view scrolls (%d px) and the bench being moved goes along (%s → %s tiles)" % [int(scrolled), str(raw0), str(raw1)])
+		var up := InputEventMouseButton.new()
+		up.position = edge
+		up.global_position = edge
+		up.button_index = MOUSE_BUTTON_LEFT
+		up.pressed = false
+		main.get_viewport().push_input(up)
+		await _frames(2)
+		check(not main.controller._dragging, "…and the drag ends on release")
+		await _edge_settle()
+	# The farm view's inner edge (next to the inspector): only after a short pause.
+	main.camera.center_on(home)
+	await _frames(1)
+	var cr: Rect2 = main._budget_rect()
+	var to_screen := func(p: Vector2) -> Vector2: return main.root.get_global_transform_with_canvas() * p
+	var inner_pt: Vector2 = to_screen.call(Vector2(cr.end.x - 12.0, cr.get_center().y))
+	var quick := await _edge_rest(inner_pt, EdgePan.DWELL * 0.5)
+	_push_motion(vs * 0.5)
+	await _edge_settle()
+	check((quick["moved"] as Vector2).length() < 0.5, "crossing the farm view's inner edge quickly (on the way to a panel): no scrolling")
+	var slow := await _edge_rest(inner_pt, 0.6)
+	check((slow["moved"] as Vector2).x > 100.0, "resting at the farm view's inner edge: scrolls (%d px)" % int((slow["moved"] as Vector2).x))
+	await _edge_settle()
+	# A dialog open: nothing, even at the border.
+	var md := Modal.open(main.modal_layer, "Test dialog", 300)
+	var dlg := await _edge_rest(Vector2(vs.x - 2.0, vs.y * 0.5), 0.3)
+	md.close()
+	await _frames(1)
+	check((dlg["moved"] as Vector2).length() < 0.5, "with a dialog open: no scrolling")
+	await _edge_settle()
+	# Off again: nothing at the border.
 	main.dock.edge_pan_button().pressed.emit()
-	main.edge_pan_moved = Vector2.ZERO
-	await get_tree().create_timer(0.35).timeout
-	check(not bool(App.settings.get_v("edge_pan")) and main.edge_pan_moved == Vector2.ZERO, "the button turns it off again: no scrolling at the edge")
-	_push_motion(to_screen.call(r.get_center()))
+	var off := await _edge_rest(Vector2(vs.x - 2.0, vs.y * 0.5), 0.3)
+	check(not bool(App.settings.get_v("edge_pan")) and (off["moved"] as Vector2).length() < 0.5, "the button turns it off again: no scrolling at the border")
+	_push_motion(vs * 0.5)
+	while s.stack.size() > 0 and b != null and s.layout.get_obj(b.uid) != null:
+		s.stack.undo()
 	App.settings.set_v("edge_pan", was)
 
 

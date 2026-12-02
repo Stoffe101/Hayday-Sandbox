@@ -101,9 +101,12 @@ Status: ✅ implemented & tested · 🟡 implemented, partially verified · ⬜ 
   deleted the note stays where it was. Right-click a note › Unpin to keep it in place
 * ✅ **Removing notes**: hover a note for its × (one click deletes it, one undo step); the Erase tool deletes a note it
   clicks; right-click › Delete; double-click (or the Notes tool) edits it
-* ✅ **Edge scrolling** (tool-bar button, or View tab › Edge scrolling; off by default, remembered): with the pointer at
-  an edge of the farm view the camera scrolls that way, faster closer to the edge (after a short pause, so crossing
-  the edge on the way to a panel doesn't scroll); not over panels, dialogs or menus; works while dragging objects
+* ✅ **Edge scrolling** (tool-bar button, or View tab › Edge scrolling; off by default, remembered), as in strategy /
+  MOBA games: push the pointer against any border of the window (the 12 px outside the panels, below the tool bar)
+  and the camera scrolls that way at once; just past the window too (the taskbar under a maximised window, a screen
+  edge in windowed mode) while the app has focus; the farm view's own edges next to the panels scroll after a short
+  pause (crossing them on the way to a panel doesn't). The speed eases in and out (1,300 px/s at full speed); a drag in
+  progress goes along; menus and dialogs stop it, tooltips don't; the map's edge stops it
 * ✅ Command-based undo/redo, gesture = one step, nudges merge, bounded history, dirty tracking
 * ✅ Context menu, full keyboard shortcuts, F1 cheat-sheet
 

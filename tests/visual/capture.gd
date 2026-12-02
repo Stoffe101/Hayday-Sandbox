@@ -686,6 +686,82 @@ func _catalog_keys() -> bool:
 	return ok
 
 
+func _edge_pan_real() -> bool:
+	## Edge scrolling in a real window: the pointer rests on each border of the window (the
+	## real input path, push_input) for 1.2 s; prints per border the distance, the frame rate
+	## and how even the motion was (steady-state speed spread, largest frame step), then a
+	## shot with the pointer at the bottom border. "EDGE <side> …" lines; FAIL if a border
+	## doesn't scroll its way. Positions are in the viewport's own (UI-scaled) coordinates.
+	var s = _session()
+	_app().settings.set_v("edge_pan", true)
+	main.camera.smooth = false   # zoom / centring at once (edge scrolling itself never animates)
+	var vs: Vector2 = main.get_viewport().get_visible_rect().size
+	var lim: Rect2 = main.camera.limits
+	var home: Vector2 = lim.get_center() if lim.size != Vector2.ZERO else main.camera.view_center()
+	main.camera.set_zoom_level(1.0)
+	await _frames(3)
+	print("EDGE zoom %.2f, view %s, room from the centre of the map: %s" % [main.camera.zoom.x, str(vs), str(lim.size * 0.5 - vs * 0.5 / main.camera.zoom.x)])
+	var ok := true
+	for sd in [["right", Vector2(vs.x - 2.0, vs.y * 0.5), Vector2(1, 0)], ["left", Vector2(2.0, vs.y * 0.5), Vector2(-1, 0)],
+			["bottom", Vector2(vs.x * 0.5, vs.y - 3.0), Vector2(0, 1)], ["top", Vector2(vs.x * 0.5, 2.0), Vector2(0, -1)],
+			["corner", Vector2(vs.x - 2.0, vs.y - 3.0), Vector2(1, 1).normalized()]]:
+		main.camera.center_on(home)
+		var mid := InputEventMouseMotion.new()
+		mid.position = vs * 0.5
+		main.get_viewport().push_input(mid, true)
+		await _frames(20)
+		var m := InputEventMouseMotion.new()
+		m.position = sd[1]
+		m.global_position = sd[1]
+		main.get_viewport().push_input(m, true)
+		var c0: Vector2 = main.camera.view_center()
+		var last: Vector2 = c0
+		var t_last := Time.get_ticks_usec()
+		var t0 := t_last
+		var frames := 0
+		var dts: Array = []
+		var speeds: Array = []        # screen px/s per frame, once at speed (after 0.5 s)
+		var max_step := 0.0
+		while Time.get_ticks_usec() - t0 < 1200000:
+			await get_tree().process_frame
+			var now := Time.get_ticks_usec()
+			var dt := (now - t_last) / 1000000.0
+			t_last = now
+			var c: Vector2 = main.camera.view_center()
+			var step: float = (c - last).length() * main.camera.zoom.x
+			last = c
+			frames += 1
+			dts.append(dt)
+			max_step = maxf(max_step, step)
+			if now - t0 > 500000 and dt > 0.0:
+				speeds.append(step / dt)
+		var moved: Vector2 = (main.camera.view_center() - c0) * main.camera.zoom.x
+		var along: float = moved.dot(sd[2])
+		var mean_dt := 0.0
+		for d in dts:
+			mean_dt += float(d)
+		mean_dt /= maxf(1.0, dts.size())
+		var sp_mean := 0.0
+		for v in speeds:
+			sp_mean += float(v)
+		sp_mean /= maxf(1.0, speeds.size())
+		var sp_dev := 0.0
+		for v in speeds:
+			sp_dev = maxf(sp_dev, absf(float(v) - sp_mean))
+		print("EDGE %s moved %d px in 1.2 s · %.0f fps · steady speed %.0f px/s (±%.1f%%) · largest frame step %.1f px" % [sd[0],
+			int(along), 1.0 / maxf(mean_dt, 0.0001), sp_mean, 100.0 * sp_dev / maxf(sp_mean, 1.0), max_step])
+		if along < 500.0:
+			print("FAIL edge %s: only %d px" % [sd[0], int(along)])
+			ok = false
+	# The shot: pointer resting on the bottom border mid-scroll.
+	main.camera.center_on(home)
+	var b := InputEventMouseMotion.new()
+	b.position = Vector2(vs.x * 0.5, vs.y - 3.0)
+	main.get_viewport().push_input(b, true)
+	await get_tree().create_timer(0.4).timeout
+	return ok
+
+
 func _feature_shot(what: String) -> bool:
 	## feat_*: the editor features of the request after the game-accuracy pass, staged on
 	## the open layout (use --open with the private QA layout). Prints "FEAT <what> …".
@@ -1619,6 +1695,9 @@ func _scenario(sc: String) -> bool:
 	if sc.begins_with("feat_"):
 		var ok_f: bool = await _feature_shot(sc.substr(5))
 		return ok_f
+	if sc == "edge_pan_real":
+		var ok_e: bool = await _edge_pan_real()
+		return ok_e
 	if sc == "catalog_keys":
 		var ok_k: bool = await _catalog_keys()
 		return ok_k

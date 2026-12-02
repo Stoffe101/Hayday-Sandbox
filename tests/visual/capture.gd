@@ -29,7 +29,7 @@ const ALL := ["overview", "place_valid", "place_invalid", "selection", "search",
 ## Not part of "all": only meaningful with a real pack / --open layout.
 const EXTRA := ["export2x", "export_objects", "at_<x>_<y>_<zoom>", "anim_perf", "wz_<item id>", "anim_farm_perf",
 	"camera_perf", "drag_perf", "ghost_art", "fence_junctions", "junctions_<id+id…>", "rot_<item id>_<0|1>",
-	"conndrag_<item id>", "search_<words_with_underscores>", "color_<family>", "rotfence_<item id>", "feat_<group|hidden|fit|scatter|ruler|budget|favs|favs_open|crops>"]
+	"conndrag_<item id>", "search_<words_with_underscores>", "color_<family>", "rotfence_<item id>", "feat_<group|hidden|fit|scatter|ruler|budget|favs|favs_open|crops|notes>"]
 ## Asset scenarios install a synthetic pack generated from the built-in
 ## placeholders (never real artwork); it is removed again before the next scenario.
 const SyntheticPack := preload("res://tests/fixtures/synthetic_pack.gd")
@@ -792,6 +792,22 @@ func _feature_shot(what: String) -> bool:
 			main.catalog._on_rail("scope:favorites")
 			main.catalog.set_folders_open(false)
 			main.catalog.set_fav_view(FavoriteFolders.ALL)
+		"notes":
+			# A note pinned to a bench (pin on its corner), a free note, and the hovered one's ×.
+			var o := _free_rect(Vector2i(8, 5), Vector2i(40, 24))
+			var bitem: ItemDef = s.db.get_item("bench")
+			var bu: Array = s.place_objects([s.make_object(bitem, o + Vector2i(1, 1))], "capture notes")
+			_undo_after += 1
+			var old: Array = s.layout.annotations.duplicate(true)
+			var list: Array = old.duplicate(true)
+			list.append(Notes.make(s.layout, s.layout.next_annotation, Rect2i(o + Vector2i(1, 1), Vector2i.ONE), "Repaint the bench", "#4b7fc4"))
+			list.append(Notes.make(s.layout, s.layout.next_annotation + 1, Rect2i(o + Vector2i(5, 3), Vector2i.ONE), "Pond here?", "#e0853a"))
+			_exec(EditCommands.SetAnnotations.new(old, list, "capture notes"))
+			main.overlay.hover_note = list.size() - 2
+			main.camera.set_zoom_level(1.8)
+			main.camera.center_on(Iso.tile_center(o + Vector2i(3, 2)))
+			main.overlay.refresh()
+			print("FEAT notes pinned=%s free=%s" % [str(Notes.is_pinned(s.layout, list[list.size() - 2])), str(not Notes.is_pinned(s.layout, list[list.size() - 1]))])
 		"favs_open":
 			var env2: String = _app().settings.add_fav_folder("Environment")
 			for id in ["apple_tree", "cherry_tree", "raspberry_bush", "daisies"]:

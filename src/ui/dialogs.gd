@@ -38,6 +38,8 @@ const SHORTCUTS := [
 	["W (placing)", "Show / hide every spot where the picked item fits (green)"],
 	["Scatter brush (inspector)", "Drag an area: a random mix of items where they fit; Re-roll for another arrangement"],
 	["U", "Ruler: drag to measure in tiles; hover to see the free ground around a tile"],
+	["Edge-scroll button (tool bar)", "On: the camera scrolls when the pointer is at an edge of the farm view"],
+	["Notes (N)", "Click an object to pin a note to it (it moves with the object or its group); hover a note for its × to delete it; double-click to edit; right-click for Edit / Delete / Unpin"],
 	["Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y", "Undo / redo"],
 	["Layout tools", ""],
 	["Symmetry (dock)", "Placing also places a mirrored copy; pick the mirror line in the row above the dock"],

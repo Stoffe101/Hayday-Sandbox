@@ -22,6 +22,7 @@ var _btns: Dictionary = {}
 var _zoom_lbl: Label
 var _status: Label
 var _grid_btn: Button
+var _edge_btn: Button
 var _stats: Label
 var _sym_btn: Button
 var _stamps_btn: Button
@@ -110,6 +111,11 @@ func _ready() -> void:
 	var fit := UI.icon_button("scan", "Fit farm (F / Home)", "Ghost")
 	fit.pressed.connect(func(): action.emit("fit"))
 	h.add_child(fit)
+	_edge_btn = UI.icon_button("maximize-2", "Edge scrolling: move the pointer to an edge of the farm view to scroll the camera that way (on / off)", "Tool", 20)
+	_edge_btn.toggle_mode = true
+	_edge_btn.custom_minimum_size = Vector2(40, 40)
+	_edge_btn.pressed.connect(func(): action.emit("edge_pan"))
+	h.add_child(_edge_btn)
 
 
 func _pill_row(holder: HFlowContainer = null) -> HBoxContainer:
@@ -286,3 +292,11 @@ func set_status(text: String) -> void:
 
 func set_grid(on: bool) -> void:
 	_grid_btn.button_pressed = on
+
+
+func set_edge_pan(on: bool) -> void:
+	_edge_btn.set_pressed_no_signal(on)
+
+
+func edge_pan_button() -> Button:
+	return _edge_btn

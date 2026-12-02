@@ -111,6 +111,8 @@ collected under [Pending a real screenshot](#pending-a-real-screenshot-and-how-t
 * Scenery forest is decorative only and identical for every layout on a map.
 
 ## Editor
+* A pinned note jumps to its object's new spot when a drag is dropped; while the drag is in progress it stays where
+  the object was (the drag shows ghosts, the objects move on the drop).
 * **Tile selection is a rectangle per drag.** Irregular areas are built with Shift/Ctrl drags; there is no tile
   brush. A plain press on ground that an object's art covers picks that object (pixel-accurate picking); Alt+drag
   selects the ground there instead.

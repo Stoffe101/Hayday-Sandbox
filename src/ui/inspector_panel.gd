@@ -1558,7 +1558,8 @@ func _build_view(s: EditorSession) -> void:
 	var v := UI.vbox(2)
 	card.add_child(v)
 	for t in [["show_grid", "Tile grid", "G"], ["show_shadows", "Shadows", ""], ["show_labels", "Item names", "N"],
-			["show_occupancy", "Occupied tiles", "O"], ["show_annotations", "Notes & zones", ""], ["hide_locked", "Hide locked land", ""]]:
+			["show_occupancy", "Occupied tiles", "O"], ["show_annotations", "Notes & zones", ""], ["hide_locked", "Hide locked land", ""],
+			["edge_pan", "Edge scrolling", ""]]:
 		var cb := CheckButton.new()
 		cb.text = t[1] + ("   " + t[2] if not t[2].is_empty() else "")
 		cb.button_pressed = bool(App.settings.get_v(t[0])) if App.settings.values.has(t[0]) else bool(view_state.get(t[0], false))

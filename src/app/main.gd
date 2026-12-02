@@ -278,6 +278,7 @@ func _build_world() -> void:
 	controller.request_text.connect(func(title, initial, cb): Modal.prompt(modal_layer, title, initial, cb))
 	controller.request_context_menu.connect(_context_menu)
 	controller.request_landmark_menu.connect(_landmark_menu)
+	controller.request_note_menu.connect(note_menu)
 	controller.calibration_point.connect(_on_calibration_point)
 	controller.fixed_refused.connect(show_fixed_hint)
 	controller.landmark_hovered.connect(_on_landmark_hovered)
@@ -382,6 +383,7 @@ func _build_ui() -> void:
 			App.session.set_tool(t))
 	dock.action.connect(_on_dock_action)
 	root.add_child(dock)
+	dock.set_edge_pan(bool(App.settings.get_v("edge_pan")))
 	budget = BudgetWidget.new()
 	budget.name = "Budget"
 	root.add_child(budget)
@@ -1811,6 +1813,39 @@ func _landmark_menu(screen: Vector2, landmark_id: String) -> void:
 	pm.popup(Rect2i(Vector2i(screen), Vector2i.ZERO))
 
 
+func note_menu(screen: Vector2, idx: int) -> PopupMenu:
+	## Right-click on a note: edit, delete, or unpin it from its object / group.
+	var s := App.session
+	if s == null or idx < 0 or idx >= s.layout.annotations.size():
+		return null
+	var a: Dictionary = s.layout.annotations[idx]
+	var pm := PopupMenu.new()
+	var txt := str(a.get("text", "")).replace("\n", " ")
+	pm.add_item("Note: %s" % (txt.left(40) + ("…" if txt.length() > 40 else "")), 0)
+	pm.set_item_disabled(0, true)
+	var on := Notes.describe_anchor(s.layout, s.db, a)
+	if not on.is_empty():
+		pm.add_item("Pinned to %s — moves with it" % on, 1)
+		pm.set_item_disabled(1, true)
+	pm.add_separator()
+	pm.add_item("Edit note…  (double-click)", 2)
+	pm.add_item("Delete note  (×)", 3)
+	if not on.is_empty():
+		pm.add_item("Unpin (stays here, no longer moves with it)", 4)
+	pm.id_pressed.connect(_on_note_menu_id.bind(idx))
+	root.add_child(pm)
+	pm.popup_hide.connect(pm.queue_free)
+	pm.popup(Rect2i(Vector2i(screen), Vector2i.ZERO))
+	return pm
+
+
+func _on_note_menu_id(id: int, idx: int) -> void:
+	match id:
+		2: controller.edit_note(idx)
+		3: controller.delete_note(idx)
+		4: controller.unpin_note(idx)
+
+
 const OBJECTS_HERE_ID := 1000
 
 
@@ -1932,6 +1967,10 @@ func _on_dock_action(a: String) -> void:
 		"zoom_out": camera.zoom_at(camera.view_rect.get_center(), 0.8)
 		"fit": _fit()
 		"grid": _set_view("show_grid", not bool(App.settings.get_v("show_grid")))
+		"edge_pan":
+			var on := not bool(App.settings.get_v("edge_pan"))
+			App.settings.set_v("edge_pan", on)
+			App.toast("Edge scrolling %s" % ("on: move the pointer to an edge of the farm view to scroll" if on else "off"), "info")
 
 
 func refresh_hidden_outlines() -> void:
@@ -2361,6 +2400,9 @@ func _on_setting_changed(key: String) -> void:
 		"show_grid":
 			grid.show_grid = bool(App.settings.get_v(key))
 			dock.set_grid(grid.show_grid)
+		"edge_pan":
+			dock.set_edge_pan(bool(App.settings.get_v(key)))
+			_edge_dwell = 0.0
 		"show_occupancy": grid.show_occupancy = bool(App.settings.get_v(key))
 		"show_shadows": renderer.show_shadows = bool(App.settings.get_v(key))
 		"show_labels":
@@ -3378,7 +3420,50 @@ func _show_welcome() -> void:
 	Dialogs.welcome(modal_layer, func(): App.settings.set_v("onboarding_done", true))
 
 
+# --- edge scrolling ------------------------------------------------------------------
+
+var _pointer := Vector2.ZERO      ## last pointer position (viewport), from input events
+var _pointer_in := false          ## the pointer is over the window
+var _edge_dwell := 0.0
+var edge_pan_moved := Vector2.ZERO   ## screen px scrolled by edge scrolling (tests)
+
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion:
+		_pointer = (e as InputEventMouseMotion).position
+		_pointer_in = true
+
+
+func _process(dt: float) -> void:
+	_edge_pan(dt)
+
+
+func _edge_pan(dt: float) -> void:
+	## With the Edge-scroll button on, the camera scrolls while the pointer rests near an
+	## edge of the farm view (not over a panel, a dialog or a menu).
+	if not bool(App.settings.get_v("edge_pan")) or not _pointer_in or App.session == null or dt <= 0.0:
+		_edge_dwell = 0.0
+		return
+	var p := (root.get_global_transform_with_canvas().affine_inverse() * _pointer)
+	var dir := EdgePan.direction(p, _budget_rect())
+	var over_canvas := get_viewport().gui_get_hovered_control() == canvas_area
+	if dir == Vector2.ZERO or not over_canvas or modal_layer.get_child_count() > 0 or controller.camera_gesture():
+		_edge_dwell = 0.0
+		return
+	_edge_dwell += dt
+	if _edge_dwell < EdgePan.DWELL:
+		return
+	var px := EdgePan.step(dir, minf(dt, 0.05))
+	camera.pan_screen(-px)
+	edge_pan_moved += px
+	controller.camera_moved()
+
+
 func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_MOUSE_EXIT, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			_pointer_in = false
+			_edge_dwell = 0.0
 	if what != NOTIFICATION_WM_CLOSE_REQUEST:
 		return
 	if App.session == null or not App.session.stack.is_dirty():

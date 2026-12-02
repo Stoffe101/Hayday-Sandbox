@@ -117,6 +117,10 @@ static func fixed_item_ids(item_db: ItemDatabase, farm_map: FarmMap) -> Dictiona
 
 
 func _on_stack_changed() -> void:
+	# Pinned notes follow their object / group: keep their last known spot current, so a
+	# note whose object is deleted stays where it was (and is saved there).
+	if Notes.refresh_rects(layout):
+		layout.annotations_changed.emit()
 	history_changed.emit()
 
 

@@ -28,6 +28,8 @@ signal fixed_refused(text: String, screen_pos: Vector2)
 ## The hovered fixed landmark changed ("" = none).
 signal landmark_hovered(id: String)
 signal request_landmark_menu(screen_pos: Vector2, landmark_id: String)
+## Right-click on a note's label: main shows Edit / Delete / Unpin.
+signal request_note_menu(screen_pos: Vector2, note_index: int)
 ## The notes tool's drag added a planning area (its id).
 signal area_created(area_id: String)
 
@@ -187,6 +189,8 @@ func _mouse_button(e: InputEventMouseButton) -> bool:
 			_cancel_gesture_soft()
 		return true
 	if e.button_index == MOUSE_BUTTON_LEFT:
+		if e.pressed and _note_press(e):
+			return true
 		if e.pressed:
 			if e.double_click and session.tool == "select":
 				_double_click(e.position)
@@ -228,6 +232,7 @@ func _mouse_motion(e: InputEventMouseMotion) -> void:
 		_update_drag(t, e.position)
 	else:
 		_update_hover(t, e.position)
+		_update_note_hover(e.position)
 	overlay.cursor_world = world_at(e.position)
 	overlay.refresh()
 
@@ -1330,13 +1335,67 @@ func _toggle_plot(pid: String, all_mode: bool) -> void:
 
 
 func annotation_at(t: Vector2i) -> int:
-	## Index of the topmost annotation covering tile t, or -1.
-	for i in range(session.layout.annotations.size() - 1, -1, -1):
-		var a: Dictionary = session.layout.annotations[i]
-		var r: Array = a.get("rect", [0, 0, 1, 1])
-		if Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3])).has_point(t):
-			return i
-	return -1
+	## Index of the topmost annotation covering tile t (where it is now), or -1.
+	return Notes.index_at(session.layout, t)
+
+
+func _update_note_hover(screen: Vector2) -> void:
+	## The note label under the pointer shows its × (delete); the pointer becomes a hand on it.
+	var nh := overlay.note_hit(world_at(screen))
+	var idx := int(nh.get("index", -1))
+	if idx != overlay.hover_note:
+		overlay.hover_note = idx
+	var was := note_close_hover
+	note_close_hover = str(nh.get("part", "")) == "close"
+	if cursor_control != null and note_close_hover:
+		cursor_control.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	elif cursor_control != null and was and session.tool == "select":
+		cursor_control.mouse_default_cursor_shape = Control.CURSOR_ARROW
+
+
+var note_close_hover := false   ## the pointer is on a note's × (main shows a hand cursor)
+
+
+func _note_press(e: InputEventMouseButton) -> bool:
+	## A press on a note's label: its × (or the Erase tool) deletes the note, a double-click
+	## (or the Notes tool) edits it. Anything else falls through to what is underneath.
+	if stamp_mode or session.tool in ["place", "pan"]:
+		return false
+	var nh := overlay.note_hit(world_at(e.position))
+	if nh.is_empty():
+		return false
+	var idx := int(nh["index"])
+	if nh["part"] == "close" or session.tool == "erase":
+		delete_note(idx)
+		return true
+	if e.double_click or session.tool == "annotate":
+		edit_note(idx)
+		return true
+	return false
+
+
+func delete_note(idx: int) -> void:
+	## One undo step.
+	if idx < 0 or idx >= session.layout.annotations.size():
+		return
+	var old := session.layout.annotations.duplicate(true)
+	session.execute(EditCommands.SetAnnotations.new(old, Notes.without(old, idx), "Delete note"))
+	overlay.hover_note = -1
+	note_close_hover = false
+	overlay.refresh()
+
+
+func unpin_note(idx: int) -> void:
+	## The note stays where it is and no longer follows its object / group (one undo step).
+	if idx < 0 or idx >= session.layout.annotations.size():
+		return
+	var old := session.layout.annotations.duplicate(true)
+	session.execute(EditCommands.SetAnnotations.new(old, Notes.unpinned(session.layout, old, idx), "Unpin note"))
+
+
+func edit_note(idx: int) -> void:
+	if idx >= 0 and idx < session.layout.annotations.size():
+		_edit_annotation(idx)
 
 
 func _edit_annotation(idx: int) -> void:
@@ -1360,15 +1419,17 @@ func _create_annotation(r: Rect2i, as_zone: bool) -> void:
 	if existing >= 0:
 		_edit_annotation(existing)
 		return
-	var kind := "label"
+	var kind := Notes.KIND
 	request_text.emit("Note text", "", func(text: String):
 		if text.strip_edges().is_empty() and not as_zone:
 			return
 		var old := session.layout.annotations.duplicate(true)
 		var list := session.layout.annotations.duplicate(true)
 		var colors := ["#4b7fc4", "#e0853a", "#8a62b5", "#3e9e9a", "#c75d8e", "#6aa84f"]
-		list.append({"id": session.layout.next_annotation, "kind": kind, "rect": [r.position.x, r.position.y, r.size.x, r.size.y],
-			"text": text.strip_edges(), "color": colors[session.layout.next_annotation % colors.size()]})
+		# On an object (or a group member) the note is pinned to it and moves with it.
+		var note := Notes.make(session.layout, session.layout.next_annotation, r, text.strip_edges(),
+			colors[session.layout.next_annotation % colors.size()])
+		list.append(note)
 		session.layout.next_annotation += 1
 		session.execute(EditCommands.SetAnnotations.new(old, list, "Add " + kind)))
 
@@ -1387,6 +1448,10 @@ func _create_area(r: Rect2i) -> void:
 
 
 func _right_click(screen: Vector2) -> void:
+	var nh := overlay.note_hit(world_at(screen))
+	if not nh.is_empty() and not stamp_mode and session.tool != "place":
+		request_note_menu.emit(screen, int(nh["index"]))
+		return
 	if stamp_mode or session.tool == "place":
 		stamp_mode = false
 		session.set_tool("select")
@@ -1447,6 +1512,26 @@ func clear_hover() -> void:
 
 func set_space(down: bool) -> void:
 	_space_down = down
+
+
+func camera_moved() -> void:
+	## The view scrolled under a still pointer (edge scrolling): the tile under it, a
+	## drag in progress and the hover follow, as if the pointer had moved.
+	if _gesture in ["pan", "rpan"]:
+		return
+	var t := tile_at(_last_mouse)
+	_hover_tile = t
+	if _dragging:
+		_update_drag(t, _last_mouse)
+	else:
+		_update_hover(t, _last_mouse)
+	overlay.cursor_world = world_at(_last_mouse)
+	overlay.refresh()
+
+
+func camera_gesture() -> bool:
+	## The user is panning by hand (middle / right drag, Space or the hand tool).
+	return _gesture in ["pan", "rpan"]
 
 
 func refresh_hover() -> void:

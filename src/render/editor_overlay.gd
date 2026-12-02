@@ -55,6 +55,7 @@ var line_tiles: Array = []      ## brush preview tiles
 var issues: Dictionary = {}     ## uid -> severity (1 warn, 2 blocking)
 var show_labels := false
 var show_annotations := true
+var hover_note := -1          ## index of the note under the pointer: its × (delete) is shown
 var diff: Dictionary = {}       ## {added: [rects], removed: [rects], moved: [[from,to]]}
 var calibration_points: Array = []  ## world points for screenshot calibration
 var zoom := 1.0
@@ -535,10 +536,14 @@ func _dashed(poly: PackedVector2Array, col: Color) -> void:
 			draw_line(a.lerp(b, float(k) / n), a.lerp(b, minf(1.0, float(k + 1) / n)), col, w)
 
 
+const NOTE_FS := 15
+const NOTE_CLOSE := 18.0     ## the hover ×, screen px
+
+
 func _draw_annotations() -> void:
-	for a in layout.annotations:
-		var r: Array = a.get("rect", [0, 0, 1, 1])
-		var rect := Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3]))
+	for i in layout.annotations.size():
+		var a: Dictionary = layout.annotations[i]
+		var rect := Notes.rect_of(layout, a)   # a pinned note follows its object / group
 		var col := Color(str(a.get("color", "#4b7fc4")))
 		var poly := Iso.grid_rect_polygon(rect)
 		if str(a.get("kind", "zone")) == "zone":
@@ -547,9 +552,66 @@ func _draw_annotations() -> void:
 			draw_colored_polygon(poly, f)
 			_dashed(poly, Color(col.r, col.g, col.b, 0.9))
 		var txt := str(a.get("text", ""))
-		if not txt.is_empty():
-			var c := Iso.grid_to_world(Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y + rect.size.y * 0.5))
-			_draw_tag(c, txt, col, true)
+		if txt.is_empty():
+			continue
+		_draw_tag(_note_center(rect), txt, col, true)
+		var inv := 1.0 / maxf(zoom, 0.05)
+		var tr := note_tag_rect(a)
+		if Notes.is_pinned(layout, a):
+			# A pin on the label's top-left corner: this note moves with its object / group.
+			var pc := tr.position + Vector2(2.0, 2.0) * inv
+			draw_circle(pc, 5.0 * inv, Color(1, 1, 1, 0.95))
+			draw_circle(pc, 3.2 * inv, col.darkened(0.25))
+		if i == hover_note:
+			var cr := note_close_rect(a)
+			var cc := cr.get_center()
+			draw_circle(cc, cr.size.x * 0.5, Color(0.78, 0.22, 0.2, 0.95))
+			draw_arc(cc, cr.size.x * 0.5, 0.0, TAU, 20, Color(1, 1, 1, 0.9), 1.5 * inv)
+			var k := cr.size.x * 0.22
+			draw_line(cc + Vector2(-k, -k), cc + Vector2(k, k), Color.WHITE, 2.0 * inv)
+			draw_line(cc + Vector2(-k, k), cc + Vector2(k, -k), Color.WHITE, 2.0 * inv)
+
+
+func _note_center(rect: Rect2i) -> Vector2:
+	return Iso.grid_to_world(Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y + rect.size.y * 0.5))
+
+
+func note_tag_rect(a: Dictionary) -> Rect2:
+	## The note's label box in world coordinates (drawn at a fixed screen size, centred
+	## on its tiles), as _draw_tag draws it.
+	var inv := 1.0 / maxf(zoom, 0.05)
+	var lines := str(a.get("text", "")).split("\n")
+	var sz := Vector2.ZERO
+	if font != null:
+		for ln in lines:
+			sz.x = maxf(sz.x, font.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, NOTE_FS).x)
+		sz.y = font.get_height(NOTE_FS) * lines.size()
+	sz += Vector2(16, 8)
+	return Rect2(_note_center(Notes.rect_of(layout, a)) - sz * 0.5 * inv, sz * inv)
+
+
+func note_close_rect(a: Dictionary) -> Rect2:
+	## The × on the label's top-right corner (world coordinates).
+	var inv := 1.0 / maxf(zoom, 0.05)
+	var tr := note_tag_rect(a)
+	var s := NOTE_CLOSE * inv
+	return Rect2(Vector2(tr.end.x - s * 0.6, tr.position.y - s * 0.4), Vector2(s, s))
+
+
+func note_hit(w: Vector2) -> Dictionary:
+	## The topmost note label at world point w: {"index": i, "part": "close" | "tag"};
+	## {} if none (or notes are hidden). The × counts only while it is shown (hover).
+	if not show_annotations or layout == null:
+		return {}
+	for i in range(layout.annotations.size() - 1, -1, -1):
+		var a: Dictionary = layout.annotations[i]
+		if not Notes.is_note(a) or str(a.get("text", "")).is_empty():
+			continue
+		if i == hover_note and note_close_rect(a).grow(3.0 / maxf(zoom, 0.05)).has_point(w):
+			return {"index": i, "part": "close"}
+		if note_tag_rect(a).has_point(w):
+			return {"index": i, "part": "tag"}
+	return {}
 
 
 func _draw_tag(at: Vector2, text: String, col: Color = Color(0.12, 0.14, 0.13, 0.88), centered: bool = false) -> void:

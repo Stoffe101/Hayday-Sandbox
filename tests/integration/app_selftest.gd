@@ -428,6 +428,8 @@ func _integration() -> void:
 	await _hide_check()
 	await _tools_check()
 	await _level_checklist_check()
+	await _notes_check()
+	await _edge_pan_check()
 	_samples_fit_check()
 	await _motion_check()
 	await _world_art_check()
@@ -3326,6 +3328,149 @@ func _crop_checks() -> void:
 	while s.stack.size() > steps0:
 		s.stack.undo()
 	s.clear_selection()
+
+
+func _push_motion(p: Vector2) -> void:
+	var m := InputEventMouseMotion.new()
+	m.position = p
+	m.global_position = p
+	main.get_viewport().push_input(m)
+
+
+func _note_text(text: String) -> void:
+	var le := _find_modal_edit()
+	if le != null:
+		le.text = text
+		le.text_submitted.emit(le.text)
+
+
+func _notes_check() -> void:
+	## Notes: one clicked onto an object is pinned to it and moves with it, one on a group
+	## member moves with the group; hovering a note shows its ×, which deletes it (one undo
+	## step); right-click › Unpin; a deleted object's note stays where it was.
+	print("Notes pinned to objects")
+	var s := _s()
+	s.set_tool("select")
+	s.clear_selection()
+	var steps0 := s.stack.size()
+	var n0 := s.layout.annotations.size()
+	var at := _free_area(Vector2i(24, 10), Vector2i(12, 8))
+	if at.x == -9999:
+		check(false, "free area for the note checks")
+		return
+	main.camera.set_zoom_level(1.0)
+	main.camera.center_on(Iso.tile_center(at + Vector2i(5, 3)))
+	await _frames(2)
+	var b := _put("bench", at + Vector2i(1, 1))
+	var b2 := _put("bench", at + Vector2i(6, 4))
+	var b3 := _put("bench", at + Vector2i(8, 4))
+	if b == null or b2 == null or b3 == null:
+		check(false, "benches placed for the note checks")
+		return
+	s.select([b2.uid, b3.uid])
+	_key(KEY_G, true)
+	s.clear_selection()
+	s.set_tool("annotate")
+	_drag_tiles(b.origin, b.origin)
+	_note_text("Repaint me")
+	await _frames(1)
+	check(s.layout.annotations.size() == n0 + 1, "the notes tool adds a note on a click")
+	if s.layout.annotations.size() != n0 + 1:
+		return
+	var na: Dictionary = s.layout.annotations[n0]
+	check(Notes.is_pinned(s.layout, na) and int((na["attach"] as Dictionary).get("uid", 0)) == b.uid, "…clicked onto a bench, it is pinned to that bench")
+	_drag_tiles(b3.origin, b3.origin)
+	_note_text("Lamp row")
+	await _frames(1)
+	var ga: Dictionary = s.layout.annotations[n0 + 1] if s.layout.annotations.size() > n0 + 1 else {}
+	check(not ga.is_empty() and int((ga.get("attach", {}) as Dictionary).get("group", 0)) == b3.group_id and b3.group_id != 0,
+		"…clicked onto a grouped bench, it is pinned to the group")
+	s.set_tool("select")
+	# Nudge the bench: its note comes along; the group's note follows a group move.
+	var r0 := Notes.rect_of(s.layout, na)
+	var o0 := b.origin
+	s.select([b.uid])
+	_key(KEY_RIGHT)
+	await _frames(1)
+	na = s.layout.annotations[n0]
+	var r1 := Notes.rect_of(s.layout, na)
+	check(b.origin != o0 and r1.position - r0.position == b.origin - o0 and Notes.stored_rect(na) == r1,
+		"moving the bench moves its note (%s → %s)" % [str(r0.position), str(r1.position)])
+	var g0 := Notes.rect_of(s.layout, ga)
+	var go := b3.origin
+	s.select([b2.uid, b3.uid])
+	_key(KEY_DOWN)
+	await _frames(1)
+	check(Notes.rect_of(s.layout, s.layout.annotations[n0 + 1]).position - g0.position == b3.origin - go and b3.origin != go,
+		"moving the group moves the group's note")
+	s.stack.undo()
+	check(Notes.rect_of(s.layout, s.layout.annotations[n0 + 1]) == g0, "…and undo brings it back with the group")
+	s.clear_selection()
+	for t in main.toasts.get_children():
+		t.free()   # the test's own toasts ("Grouped …") would sit over the note in this small window
+	await _frames(1)
+	# Hover the note: its × appears; a click on it deletes the note (one undo step).
+	var tr: Rect2 = main.overlay.note_tag_rect(s.layout.annotations[n0])
+	_push_motion(main.camera.world_to_screen(tr.get_center()))
+	await _frames(1)
+	check(main.overlay.hover_note == n0, "hovering a note shows its × (hovered: %d)" % main.overlay.hover_note)
+	var cr: Rect2 = main.overlay.note_close_rect(s.layout.annotations[n0])
+	var st := s.stack.size()
+	_push_click(main.camera.world_to_screen(cr.get_center()))
+	await _frames(1)
+	check(s.layout.annotations.size() == n0 + 1 and s.stack.size() == st + 1 and str(s.layout.annotations[n0].get("text")) == "Lamp row",
+		"a click on the × deletes that note (one undo step)")
+	s.stack.undo()
+	check(s.layout.annotations.size() == n0 + 2, "…Ctrl+Z brings it back")
+	# Right-click › Unpin: the group note stays where it is and stops following.
+	var pm: PopupMenu = main.note_menu(Vector2(300, 300), n0 + 1)
+	var items: PackedStringArray = []
+	if pm:
+		for i in pm.item_count:
+			items.append(pm.get_item_text(i))
+		pm.id_pressed.emit(4)
+		pm.hide()
+	var ua: Dictionary = s.layout.annotations[n0 + 1]
+	check(" | ".join(items).contains("Pinned to group") and " | ".join(items).contains("Delete note") and not Notes.is_pinned(s.layout, ua),
+		"right-click on a note: Edit / Delete / Unpin; Unpin leaves it where it is (%s)" % " | ".join(items))
+	# Deleting the bench: its note stays where it was.
+	var before := Notes.rect_of(s.layout, s.layout.annotations[n0])
+	s.select([b.uid])
+	s.delete_selection()
+	await _frames(1)
+	check(Notes.rect_of(s.layout, s.layout.annotations[n0]) == before, "deleting the bench leaves its note where it was")
+	while s.stack.size() > steps0:
+		s.stack.undo()
+	s.clear_selection()
+	check(s.layout.annotations.size() == n0, "undo removes the test notes again")
+
+
+func _edge_pan_check() -> void:
+	## The Edge-scroll button: on, the camera scrolls while the pointer rests at an edge of
+	## the farm view; nothing in the middle; off again, nothing at the edge either.
+	print("Edge scrolling")
+	var was := bool(App.settings.get_v("edge_pan"))
+	App.settings.set_v("edge_pan", false)
+	main.dock.edge_pan_button().pressed.emit()
+	check(bool(App.settings.get_v("edge_pan")) and main.dock.edge_pan_button().button_pressed, "the tool bar's edge-scroll button turns it on")
+	var r: Rect2 = main._budget_rect()
+	var to_screen := func(p: Vector2) -> Vector2: return main.root.get_global_transform_with_canvas() * p
+	main.edge_pan_moved = Vector2.ZERO
+	_push_motion(to_screen.call(r.get_center()))
+	await get_tree().create_timer(0.35).timeout
+	check(main.edge_pan_moved == Vector2.ZERO, "the pointer in the middle of the view: no scrolling")
+	var c0: Vector2 = main.camera.view_center()
+	# Inside the edge band, past the inspector's resize grip (which takes the pointer).
+	_push_motion(to_screen.call(Vector2(r.end.x - 10.0, r.get_center().y)))
+	await get_tree().create_timer(0.45).timeout
+	var c1: Vector2 = main.camera.view_center()
+	check(main.edge_pan_moved.x > 20.0 and c1.x > c0.x + 5.0, "at the right edge the view scrolls right (%d px)" % int(main.edge_pan_moved.x))
+	main.dock.edge_pan_button().pressed.emit()
+	main.edge_pan_moved = Vector2.ZERO
+	await get_tree().create_timer(0.35).timeout
+	check(not bool(App.settings.get_v("edge_pan")) and main.edge_pan_moved == Vector2.ZERO, "the button turns it off again: no scrolling at the edge")
+	_push_motion(to_screen.call(r.get_center()))
+	App.settings.set_v("edge_pan", was)
 
 
 func _cl_row(data: Dictionary, id: String) -> Dictionary:

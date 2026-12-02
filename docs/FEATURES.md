@@ -96,6 +96,14 @@ Status: ✅ implemented & tested · 🟡 implemented, partially verified · ⬜ 
   a dragged piece show the shape they will get, and the pieces they leave or join change with them (big drags of
   over 120 objects keep the shapes they had until the drop).
 * ✅ Notes tool (N): click adds a note; drag adds a rectangular planning area (zones of older layouts became areas)
+* ✅ **Notes pinned to objects**: a note clicked onto an object is pinned to it (onto a group member: to the group) and
+  moves with it — every move, nudge, rotation, undo and redo; a small pin on its corner shows it. If the object is
+  deleted the note stays where it was. Right-click a note › Unpin to keep it in place
+* ✅ **Removing notes**: hover a note for its × (one click deletes it, one undo step); the Erase tool deletes a note it
+  clicks; right-click › Delete; double-click (or the Notes tool) edits it
+* ✅ **Edge scrolling** (tool-bar button, or View tab › Edge scrolling; off by default, remembered): with the pointer at
+  an edge of the farm view the camera scrolls that way, faster closer to the edge (after a short pause, so crossing
+  the edge on the way to a panel doesn't scroll); not over panels, dialogs or menus; works while dragging objects
 * ✅ Command-based undo/redo, gesture = one step, nudges merge, bounded history, dirty tracking
 * ✅ Context menu, full keyboard shortcuts, F1 cheat-sheet
 

@@ -16,6 +16,7 @@ const DEFAULTS := {
 	"show_labels": false,
 	"show_occupancy": false,
 	"show_annotations": true,
+	"edge_pan": false,          ## the view scrolls with the pointer at the edge of the farm view
 	"autosave_minutes": 2,
 	"map_id": "hayday_farm",
 	"favorites": [],
